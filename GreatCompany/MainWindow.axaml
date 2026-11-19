@@ -24,16 +24,6 @@
         <Style Selector="fa|FANavigationView /template/ Grid#PaneContentGrid">
             <Setter Property="Background" Value="{DynamicResource QsBrushChrome}" />
         </Style>
-        <Style Selector="fa|FANavigationViewItem fa|FANavigationViewItem">
-            <Setter Property="Margin" Value="-20,0,0,0" />
-        </Style>
-
-        <!-- в свёрнутом меню дочерние пункты переезжают во всплывающую панель справа.
-             отрицательный отступ выше уводил бы их за левый край панели.
-             сама панель мерилась бы на 20 пикселей уже содержимого, и значки с текстом обрезались бы -->
-        <Style Selector="FlyoutPresenter fa|FANavigationViewItem">
-            <Setter Property="Margin" Value="0" />
-        </Style>
         <Style Selector="Button.window-caption-button">
             <Setter Property="Width" Value="46" />
             <Setter Property="Height" Value="32" />

@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GreatCompany.ViewModels.Personnel"
+             xmlns:views="clr-namespace:GreatCompany.Views"
+             xmlns:models="clr-namespace:GreatCompany.Data.Models.Personnel"
+             xmlns:widgets="clr-namespace:QS.Views.Control;assembly=QS.Project.Avalonia"
+             xmlns:converters="clr-namespace:QS.Project.Converters;assembly=QS.Project.Avalonia"
+             x:Class="GreatCompany.Views.Personnel.EmployeeView"
+             x:CompileBindings="True"
+             Background="{DynamicResource QsBrushCanvas}"
+             x:DataType="vm:EmployeeViewModel">
+    <DockPanel>
+        <views:CardButtons DockPanel.Dock="Top" Margin="8" Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
+        <ScrollViewer>
+            <Border Classes="card" Margin="8,0,8,8" Width="400" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Фамилия" />
+                    <TextBox Text="{Binding Entity.LastName}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
+                    <TextBlock Text="Имя" />
+                    <TextBox Text="{Binding Entity.FirstName}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
+                    <TextBlock Text="Отчество" />
+                    <TextBox Text="{Binding Entity.Patronymic}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
+                    <TextBlock Text="Подразделение" />
+                    <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
+                    <TextBlock Text="ID в IntraService" />
+                    <NumericUpDown Value="{Binding Entity.IntraId}" Minimum="0" Maximum="4294967295"
+                                   ParsingNumberStyle="None" FormatString="0" />
+                    <TextBlock Text="ID в Devprom" />
+                    <NumericUpDown Value="{Binding Entity.DevpromId}" Minimum="0" Maximum="4294967295"
+                                   ParsingNumberStyle="None" FormatString="0" />
+                    <TextBlock Text="Месячный оклад" />
+                    <NumericUpDown Value="{Binding Entity.Salary}" Minimum="0" Maximum="99999999999999999.99"
+                                   FormatString="0.00" />
+                    <TextBlock Text="Режим учёта часов" />
+                    <ComboBox ItemsSource="{Binding TimeModes}" SelectedItem="{Binding Entity.TimeMode}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:WorkingTimeMode">
+                                <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <StackPanel IsVisible="{Binding Entity.UsesDailyNorm}" Spacing="10">
+                        <TextBlock Text="Дневная норма, ч" />
+                        <NumericUpDown Value="{Binding Entity.DailyNormHours}" Minimum="0.01" Maximum="24"
+                                       FormatString="0.##" />
+                    </StackPanel>
+                    <CheckBox Content="Архивный" IsChecked="{Binding Entity.IsArchived}" />
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

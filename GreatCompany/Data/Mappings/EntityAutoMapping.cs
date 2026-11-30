@@ -6,6 +6,7 @@ using FluentNHibernate.Automapping;
 using FluentNHibernate.Conventions;
 using FluentNHibernate.Conventions.Instances;
 using GreatCompany.Data.Models;
+using GreatCompany.Data.Models.Personnel;
 using NHibernate.Cfg;
 using QS.DomainModel.Entity;
 using QS.Project.DB;
@@ -22,15 +23,24 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 	public static AutoPersistenceModel CreateModel() {
 		var model = AutoMap.AssemblyOf<Account>(new DomainEntities());
 		model.Conventions.Add(new SnakeCaseNames());
-		// налоговый режим хранится строкой в enum-колонке, состав которой задаёт само перечисление
+		// CustomSqlType нужен для проверки enum-колонок в SchemaValidator.
 		model.Override<Account>(map => map.Map(x => x.TaxRegime)
 			.CustomType<TaxRegimeType>()
-			.CustomSqlType(EnumColumnType<TaxRegime>()));
+			.CustomSqlType(EnumColumnType<TaxRegime>().ToLowerInvariant()));
+		model.Override<Employee>(map => {
+			map.Map(x => x.LastName).Not.Nullable();
+			map.Map(x => x.FirstName).Not.Nullable();
+			map.References(x => x.Division).Not.Nullable();
+			map.Map(x => x.IntraId).UniqueKey("uq_employees_intra_id");
+			map.Map(x => x.DevpromId).UniqueKey("uq_employees_devprom_id");
+			map.Map(x => x.TimeMode).CustomSqlType(EnumColumnType<WorkingTimeMode>()).Not.Nullable();
+			map.Map(x => x.IsArchived).Not.Nullable();
+		});
 		return model;
 	}
 
 	private static string EnumColumnType<TEnum>() where TEnum : struct, Enum =>
-		"enum(" + String.Join(",", Enum.GetNames<TEnum>().Select(name => $"'{name.ToLowerInvariant()}'")) + ")";
+		"enum(" + String.Join(",", Enum.GetNames<TEnum>().Select(name => $"'{name}'")) + ")";
 
 	/// <summary>
 	/// сохраняем доменные объекты из Models.
@@ -38,9 +48,11 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 	/// абстрактные предки сущностью не становятся, их свойства раскладываются по таблицам наследников
 	/// </summary>
 	private sealed class DomainEntities : DefaultAutomappingConfiguration {
+		private static readonly string ModelsNamespace = typeof(Account).Namespace!;
+
 		public override bool ShouldMap(Type type) => base.ShouldMap(type)
 			&& typeof(IDomainObject).IsAssignableFrom(type) && !type.IsAbstract
-			&& type.Namespace == typeof(Account).Namespace;
+			&& (type.Namespace == ModelsNamespace || type.Namespace?.StartsWith(ModelsNamespace + ".", StringComparison.Ordinal) == true);
 
 		public override bool ShouldMap(Member member) => base.ShouldMap(member) && member.CanWrite;
 	}

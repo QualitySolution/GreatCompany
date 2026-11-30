@@ -165,6 +165,18 @@
                         </fa:FANavigationViewItem>
                     </fa:FANavigationViewItem.MenuItems>
                 </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem x:Name="personnelMenuItem" Content="Кадры">
+                    <fa:FANavigationViewItem.IconSource>
+                        <fi:FluentIconSource Icon="PeopleTeam" />
+                    </fa:FANavigationViewItem.IconSource>
+                    <fa:FANavigationViewItem.MenuItems>
+                        <fa:FANavigationViewItem x:Name="employeesMenuItem" Content="Сотрудники">
+                            <fa:FANavigationViewItem.IconSource>
+                                <fi:FluentIconSource Icon="People" />
+                            </fa:FANavigationViewItem.IconSource>
+                        </fa:FANavigationViewItem>
+                    </fa:FANavigationViewItem.MenuItems>
+                </fa:FANavigationViewItem>
                 <fa:FANavigationViewItem x:Name="directoriesMenuItem" Content="Справочники">
                     <fa:FANavigationViewItem.IconSource>
                         <fi:FluentIconSource Icon="Database" />

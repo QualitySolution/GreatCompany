@@ -67,6 +67,33 @@ CREATE TABLE `divisions` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `employees`
+--
+
+DROP TABLE IF EXISTS `employees`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE `employees` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор',
+  `last_name` varchar(50) NOT NULL COMMENT 'Фамилия',
+  `first_name` varchar(50) NOT NULL COMMENT 'Имя',
+  `patronymic` varchar(50) DEFAULT NULL COMMENT 'Отчество',
+  `division_id` int(10) unsigned NOT NULL COMMENT 'Подразделение',
+  `intra_id` int(10) unsigned DEFAULT NULL COMMENT 'ID сотрудника в IntraService',
+  `devprom_id` int(10) unsigned DEFAULT NULL COMMENT 'ID сотрудника в Devprom',
+  `salary` decimal(19,2) DEFAULT NULL COMMENT 'Месячный оклад',
+  `time_mode` enum('Actual','DailyNorm') NOT NULL COMMENT 'Режим учёта часов',
+  `daily_norm_hours` decimal(19,2) DEFAULT NULL COMMENT 'Дневная норма в часах',
+  `is_archived` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Архивный',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_employees_intra_id` (`intra_id`),
+  UNIQUE KEY `uq_employees_devprom_id` (`devprom_id`),
+  KEY `fk_employees_division_idx` (`division_id`),
+  CONSTRAINT `fk_employees_division` FOREIGN KEY (`division_id`) REFERENCES `divisions` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Сотрудники';
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
 -- Table structure for table `accounts`
 --
 

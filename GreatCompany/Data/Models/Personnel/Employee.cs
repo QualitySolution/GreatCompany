@@ -1,0 +1,77 @@
+using System.ComponentModel.DataAnnotations;
+using QS.DomainModel.Entity;
+using QS.Utilities.Text;
+using QS.Validation;
+
+namespace GreatCompany.Data.Models.Personnel;
+
+[Appellative(Gender = GrammaticalGender.Masculine, Nominative = "сотрудник", NominativePlural = "сотрудники")]
+public class Employee : PropertyChangedBase, IDomainObject {
+	public const int NamePartMaxLength = 50;
+
+	public virtual int Id { get; set; }
+
+	string lastName = "";
+	[Display(Name = "Фамилия")]
+	[RequiredField]
+	[MaxText(NamePartMaxLength)]
+	public virtual string LastName { get => lastName; set => SetField(ref lastName, value); }
+
+	string firstName = "";
+	[Display(Name = "Имя")]
+	[RequiredField]
+	[MaxText(NamePartMaxLength)]
+	public virtual string FirstName { get => firstName; set => SetField(ref firstName, value); }
+
+	string? patronymic;
+	[Display(Name = "Отчество")]
+	[MaxText(NamePartMaxLength)]
+	public virtual string? Patronymic { get => patronymic; set => SetField(ref patronymic, value); }
+
+	public virtual string Title => PersonHelper.PersonNameWithInitials(LastName, FirstName, Patronymic);
+
+	Division division = null!;
+	[Display(Name = "Подразделение")]
+	[RequiredField]
+	public virtual Division Division { get => division; set => SetField(ref division, value); }
+
+	uint? intraId;
+	[Display(Name = "ID в IntraService")]
+	[Range(typeof(uint), "1", "4294967295", ErrorMessage = "«{0}» должен быть положительным числом.")]
+	public virtual uint? IntraId { get => intraId; set => SetField(ref intraId, value); }
+
+	uint? devpromId;
+	[Display(Name = "ID в Devprom")]
+	[Range(typeof(uint), "1", "4294967295", ErrorMessage = "«{0}» должен быть положительным числом.")]
+	public virtual uint? DevpromId { get => devpromId; set => SetField(ref devpromId, value); }
+
+	decimal? salary;
+	[Display(Name = "Месячный оклад")]
+	[Range(typeof(decimal), "0", "99999999999999999.99", ParseLimitsInInvariantCulture = true,
+		ErrorMessage = "Укажите допустимую неотрицательную сумму оклада.")]
+	public virtual decimal? Salary { get => salary; set => SetField(ref salary, value); }
+
+	WorkingTimeMode? timeMode;
+	[Display(Name = "Режим учёта часов")]
+	[RequiredField]
+	[EnumDataType(typeof(WorkingTimeMode), ErrorMessage = "Выберите режим учёта часов.")]
+	[PropertyChangedAlso(nameof(UsesDailyNorm))]
+	public virtual WorkingTimeMode? TimeMode { get => timeMode; set => SetField(ref timeMode, value); }
+
+	public virtual bool UsesDailyNorm => TimeMode == WorkingTimeMode.DailyNorm;
+
+	decimal? dailyNormHours;
+	[Display(Name = "Дневная норма, ч")]
+	[Range(typeof(decimal), "0.01", "24", ParseLimitsInInvariantCulture = true,
+		ErrorMessage = "Дневная норма должна быть больше 0 и не больше 24 часов.")]
+	public virtual decimal? DailyNormHours { get => dailyNormHours; set => SetField(ref dailyNormHours, value); }
+
+	bool isArchived;
+	[Display(Name = "Архивный")]
+	public virtual bool IsArchived { get => isArchived; set => SetField(ref isArchived, value); }
+}
+
+public enum WorkingTimeMode {
+	[Display(Name = "По факту")] Actual,
+	[Display(Name = "С дневной нормой")] DailyNorm
+}

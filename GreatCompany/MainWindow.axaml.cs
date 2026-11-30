@@ -4,6 +4,7 @@ using Avalonia.Media;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Windowing;
 using GreatCompany.Journal.ViewModels.CashFlow;
+using GreatCompany.Journal.ViewModels.Personnel;
 using GreatCompany.Journal.ViewModels.Reference;
 using GreatCompany.Journal.ViewModels.Templates;
 using GreatCompany.ViewModels.Analytics;
@@ -135,6 +136,7 @@ public partial class MainWindow : FAAppWindow {
 
 		RegMenuItem<ProjectJournalViewModel>(projectsMenuItem);
 		RegMenuItem<DivisionJournalViewModel>(divisionsMenuItem);
+		RegMenuItem<EmployeeJournalViewModel>(employeesMenuItem);
 		RegMenuItem<AccountJournalViewModel>(accountsMenuItem);
 		RegMenuItem<IncomeArticleJournalViewModel>(incomeArticlesMenuItem);
 		RegMenuItem<ExpenseArticleJournalViewModel>(expenseArticlesMenuItem);

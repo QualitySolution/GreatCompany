@@ -1,0 +1,19 @@
+<UserControl x:Class="GreatCompany.Journal.Views.Personnel.EmployeeJournalGridView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:journal="clr-namespace:GreatCompany.Journal.ViewModels.Personnel"
+             x:DataType="journal:EmployeeJournalNode">
+    <DataGrid x:Name="dataGrid" IsReadOnly="True" AutoGenerateColumns="False"
+              GridLinesVisibility="All" CanUserResizeColumns="True" CanUserSortColumns="False">
+        <DataGrid.Styles>
+            <Style Selector="DataGridRow" x:CompileBindings="False">
+                <Setter Property="Foreground" Value="{Binding RowColor}" />
+            </Style>
+        </DataGrid.Styles>
+        <DataGrid.Columns>
+            <DataGridTextColumn Header="ФИО" Binding="{Binding Name, Mode=OneWay}" Width="3*" MinWidth="160" />
+            <DataGridTextColumn Header="Подразделение" Binding="{Binding DivisionName, Mode=OneWay}" Width="2*" MinWidth="160" />
+            <DataGridTextColumn Header="Статус" Binding="{Binding Status, Mode=OneWay}" Width="120" />
+        </DataGrid.Columns>
+    </DataGrid>
+</UserControl>

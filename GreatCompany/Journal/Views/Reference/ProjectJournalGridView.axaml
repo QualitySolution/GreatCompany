@@ -13,6 +13,7 @@
         <DataGrid.Columns>
             <DataGridTextColumn Header="Код" Binding="{Binding Id, Mode=OneWay}" Width="60" CellStyleClasses="number" />
             <DataGridTextColumn Header="Название" Binding="{Binding Name, Mode=OneWay}" Width="3*" MinWidth="160" />
+            <DataGridTextColumn Header="Родительский проект" Binding="{Binding ParentName, Mode=OneWay}" Width="2*" MinWidth="160" />
             <DataGridTextColumn Header="Подразделение" Binding="{Binding DivisionName, Mode=OneWay}" Width="2*" MinWidth="160" />
         </DataGrid.Columns>
     </DataGrid>

@@ -117,10 +117,13 @@ CREATE TABLE `projects` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор',
   `name` varchar(255) NOT NULL COMMENT 'Название',
   `division_id` int(10) unsigned NOT NULL COMMENT 'Дивизион',
+  `parent_project_id` int(10) unsigned DEFAULT NULL COMMENT 'Родительский проект',
   `is_archived` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Архивный',
   PRIMARY KEY (`id`),
   KEY `fk_projects_division_idx` (`division_id`),
-  CONSTRAINT `fk_projects_division` FOREIGN KEY (`division_id`) REFERENCES `divisions` (`id`)
+  KEY `fk_projects_parent_project_idx` (`parent_project_id`),
+  CONSTRAINT `fk_projects_division` FOREIGN KEY (`division_id`) REFERENCES `divisions` (`id`),
+  CONSTRAINT `fk_projects_parent_project` FOREIGN KEY (`parent_project_id`) REFERENCES `projects` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Проект';
 /*!40101 SET character_set_client = @saved_cs_client */;
 

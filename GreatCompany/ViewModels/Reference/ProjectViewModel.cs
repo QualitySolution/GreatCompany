@@ -14,7 +14,13 @@ public class ProjectViewModel : CardViewModelBase<Project> {
 			.UseViewModelJournalAndAutocompleter<DivisionJournalViewModel>()
 			.UseViewModelDialog<DivisionViewModel>()
 			.Finish();
+
+		ParentProjectEntry = builder.ForProperty(x => x.ParentProject)
+			.UseViewModelJournalAndAutocompleter<ProjectJournalViewModel>()
+			.UseViewModelDialog<ProjectViewModel>()
+			.Finish();
 	}
 
 	public IEntityEntryViewModel DivisionEntry { get; }
+	public IEntityEntryViewModel ParentProjectEntry { get; }
 }

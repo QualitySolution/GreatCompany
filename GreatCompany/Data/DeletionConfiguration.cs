@@ -1,4 +1,4 @@
-﻿using GreatCompany.Data.Models;
+using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using QS.Deletion.Configuration;
 
@@ -23,6 +23,7 @@ public static class DeletionConfiguration {
 			.AddDeleteDependence<PaymentTemplate>(x => x.Division);
 
 		configuration.AddHibernateDeleteInfo<Project>()
+			.AddClearDependence<Project>(x => x.ParentProject)
 			.AddClearDependence<PlannedIncome>(x => x.Project)
 			.AddClearDependence<ActualIncome>(x => x.Project)
 			.AddClearDependence<AccrualTemplate>(x => x.Project)

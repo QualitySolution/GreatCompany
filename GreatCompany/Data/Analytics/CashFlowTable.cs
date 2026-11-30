@@ -19,7 +19,8 @@ public enum CashFlowSource {
 public enum CashFlowColumns {
 	[Display(Name = "По статьям")] Articles,
 	[Display(Name = "По проектам")] Projects,
-	[Display(Name = "По счетам")] Accounts
+	[Display(Name = "По счетам")] Accounts,
+	[Display(Name = "По группам проектов")] ProjectGroups
 }
 
 /// <param name="DivisionIds">подразделение вместе со всеми дочерними</param>
@@ -88,6 +89,9 @@ public record CashFlowTable(IReadOnlyList<string> Columns, IReadOnlyList<CashFlo
 	// документов за период немного, группировка в памяти проще запроса под каждый тип
 	static List<Entry> Load(ISession session, CashFlowFilter filter, DateTime from, DateTime to) {
 		var ids = filter.DivisionIds;
+		var projectParents = filter.Columns == CashFlowColumns.ProjectGroups
+			? session.Query<Project>().ToList().ToDictionary(project => project.Id, project => project.ParentProject?.Id)
+			: null;
 
 		return (filter.Kind, filter.Source) switch {
 			(CashFlowKind.Income, CashFlowSource.Fact) => Incomes(session.Query<ActualIncome>()),
@@ -110,10 +114,22 @@ public record CashFlowTable(IReadOnlyList<string> Columns, IReadOnlyList<CashFlo
 			var columnId = filter.Columns switch {
 				CashFlowColumns.Articles => articleId,
 				CashFlowColumns.Projects => projectId ?? NoProject,
+				CashFlowColumns.ProjectGroups => ProjectGroupId(projectId ?? NoProject),
 				_ => accountId,
 			};
 			var amount = (cost ?? 0) - (filter.WithVat ? 0 : vat ?? 0);
 			return new Entry(new DateTime(date.Year, date.Month, 1), columnId, amount);
+		}
+
+		int ProjectGroupId(int projectId) {
+			var visited = new HashSet<int>();
+			var current = projectId;
+			while(projectParents?.GetValueOrDefault(current) is int parentId) {
+				if(!visited.Add(current))
+					return projectId;
+				current = parentId;
+			}
+			return current;
 		}
 	}
 
@@ -126,11 +142,11 @@ public record CashFlowTable(IReadOnlyList<string> Columns, IReadOnlyList<CashFlo
 				session.Query<IncomeArticle>().ToDictionary(x => x.Id, x => x.Name),
 			CashFlowColumns.Articles =>
 				session.Query<ExpenseArticle>().ToDictionary(x => x.Id, x => x.Name),
-			CashFlowColumns.Projects =>
+			CashFlowColumns.Projects or CashFlowColumns.ProjectGroups =>
 				session.Query<Project>().ToDictionary(x => x.Id, x => x.Name),
 			_ => session.Query<Account>().ToDictionary(x => x.Id, x => x.Name),
 		};
-		return id => id == NoProject && filter.Columns == CashFlowColumns.Projects
+		return id => id == NoProject && filter.Columns is CashFlowColumns.Projects or CashFlowColumns.ProjectGroups
 			? "Без проекта"
 			: names.GetValueOrDefault(id, $"№{id}");
 	}

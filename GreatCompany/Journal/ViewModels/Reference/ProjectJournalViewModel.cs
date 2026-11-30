@@ -28,14 +28,17 @@ public class ProjectJournalViewModel : EntityJournalViewModelBase<Project, Proje
 
 	protected override IQueryOver<Project> ItemsQuery(IUnitOfWork uow) {
 		Project projectAlias = null!;
+		Project parentAlias = null!;
 		Division divisionAlias = null!;
 		ProjectJournalNode resultAlias = null!;
 
 		var query = uow.Session.QueryOver(() => projectAlias)
 			.JoinAlias(() => projectAlias.Division, () => divisionAlias, JoinType.LeftOuterJoin)
+			.JoinAlias(() => projectAlias.ParentProject, () => parentAlias, JoinType.LeftOuterJoin)
 			.Where(GetSearchCriterion(
 				() => projectAlias.Id,
 				() => projectAlias.Name,
+				() => parentAlias.Name,
 				() => divisionAlias.Name));
 
 		if(!Filter.ShowArchived)
@@ -45,6 +48,7 @@ public class ProjectJournalViewModel : EntityJournalViewModelBase<Project, Proje
 			.SelectList(list => list
 				.Select(() => projectAlias.Id).WithAlias(() => resultAlias.Id)
 				.Select(() => projectAlias.Name).WithAlias(() => resultAlias.Name)
+				.Select(() => parentAlias.Name).WithAlias(() => resultAlias.ParentName)
 				.Select(() => divisionAlias.Name).WithAlias(() => resultAlias.DivisionName)
 				.Select(() => projectAlias.IsArchived).WithAlias(() => resultAlias.IsArchived))
 			.OrderBy(() => projectAlias.Name).Asc
@@ -56,6 +60,7 @@ public class ProjectJournalNode {
 	public int Id { get; set; }
 	public string Name { get; set; } = "";
 	public string? DivisionName { get; set; }
+	public string? ParentName { get; set; }
 	public bool IsArchived { get; set; }
 	public string RowColor => IsArchived ? "gray" : "black";
 }

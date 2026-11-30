@@ -126,6 +126,18 @@
                         </fa:FANavigationViewItem>
                     </fa:FANavigationViewItem.MenuItems>
                 </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem x:Name="personnelMenuItem" Content="Кадры">
+                    <fa:FANavigationViewItem.IconSource>
+                        <fi:FluentIconSource Icon="PeopleTeam" />
+                    </fa:FANavigationViewItem.IconSource>
+                    <fa:FANavigationViewItem.MenuItems>
+                        <fa:FANavigationViewItem x:Name="employeesMenuItem" Content="Сотрудники">
+                            <fa:FANavigationViewItem.IconSource>
+                                <fi:FluentIconSource Icon="People" />
+                            </fa:FANavigationViewItem.IconSource>
+                        </fa:FANavigationViewItem>
+                    </fa:FANavigationViewItem.MenuItems>
+                </fa:FANavigationViewItem>
                 <fa:FANavigationViewItem x:Name="analyticsMenuItem" Content="Аналитика">
                     <fa:FANavigationViewItem.IconSource>
                         <fi:FluentIconSource Icon="DataBarVertical" />
@@ -161,18 +173,6 @@
                         <fa:FANavigationViewItem x:Name="paymentTemplatesMenuItem" Content="Шаблоны платежей">
                             <fa:FANavigationViewItem.IconSource>
                                 <fi:FluentIconSource Icon="AppGeneric" />
-                            </fa:FANavigationViewItem.IconSource>
-                        </fa:FANavigationViewItem>
-                    </fa:FANavigationViewItem.MenuItems>
-                </fa:FANavigationViewItem>
-                <fa:FANavigationViewItem x:Name="personnelMenuItem" Content="Кадры">
-                    <fa:FANavigationViewItem.IconSource>
-                        <fi:FluentIconSource Icon="PeopleTeam" />
-                    </fa:FANavigationViewItem.IconSource>
-                    <fa:FANavigationViewItem.MenuItems>
-                        <fa:FANavigationViewItem x:Name="employeesMenuItem" Content="Сотрудники">
-                            <fa:FANavigationViewItem.IconSource>
-                                <fi:FluentIconSource Icon="People" />
                             </fa:FANavigationViewItem.IconSource>
                         </fa:FANavigationViewItem>
                     </fa:FANavigationViewItem.MenuItems>

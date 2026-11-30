@@ -22,11 +22,8 @@
                     <TextBox Text="{Binding Entity.Patronymic}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
                     <TextBlock Text="Подразделение" />
                     <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
-                    <TextBlock Text="ID в IntraService" />
-                    <NumericUpDown Value="{Binding Entity.IntraId}" Minimum="0" Maximum="4294967295"
-                                   ParsingNumberStyle="None" FormatString="0" />
-                    <TextBlock Text="ID в Devprom" />
-                    <NumericUpDown Value="{Binding Entity.DevpromId}" Minimum="0" Maximum="4294967295"
+                    <TextBlock Text="ID пользователя в системе учёта трудозатрат" />
+                    <NumericUpDown Value="{Binding Entity.TimeTrackingUserId}" Minimum="0" Maximum="4294967295"
                                    ParsingNumberStyle="None" FormatString="0" />
                     <TextBlock Text="Месячный оклад" />
                     <NumericUpDown Value="{Binding Entity.Salary}" Minimum="0" Maximum="99999999999999999.99"

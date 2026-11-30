@@ -1,12 +1,13 @@
 using System.ComponentModel.DataAnnotations;
 using QS.DomainModel.Entity;
+using QS.DomainModel.UoW;
 using QS.Utilities.Text;
 using QS.Validation;
 
 namespace GreatCompany.Data.Models.Personnel;
 
 [Appellative(Gender = GrammaticalGender.Masculine, Nominative = "сотрудник", NominativePlural = "сотрудники")]
-public class Employee : PropertyChangedBase, IDomainObject {
+public class Employee : PropertyChangedBase, IDomainObject, IValidatableObject {
 	public const int NamePartMaxLength = 50;
 
 	public virtual int Id { get; set; }
@@ -35,15 +36,10 @@ public class Employee : PropertyChangedBase, IDomainObject {
 	[RequiredField]
 	public virtual Division Division { get => division; set => SetField(ref division, value); }
 
-	uint? intraId;
-	[Display(Name = "ID в IntraService")]
+	uint? timeTrackingUserId;
+	[Display(Name = "ID пользователя в системе учёта трудозатрат")]
 	[Range(typeof(uint), "1", "4294967295", ErrorMessage = "«{0}» должен быть положительным числом.")]
-	public virtual uint? IntraId { get => intraId; set => SetField(ref intraId, value); }
-
-	uint? devpromId;
-	[Display(Name = "ID в Devprom")]
-	[Range(typeof(uint), "1", "4294967295", ErrorMessage = "«{0}» должен быть положительным числом.")]
-	public virtual uint? DevpromId { get => devpromId; set => SetField(ref devpromId, value); }
+	public virtual uint? TimeTrackingUserId { get => timeTrackingUserId; set => SetField(ref timeTrackingUserId, value); }
 
 	decimal? salary;
 	[Display(Name = "Месячный оклад")]
@@ -69,6 +65,14 @@ public class Employee : PropertyChangedBase, IDomainObject {
 	bool isArchived;
 	[Display(Name = "Архивный")]
 	public virtual bool IsArchived { get => isArchived; set => SetField(ref isArchived, value); }
+
+	public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
+		if(TimeTrackingUserId is uint userId &&
+		   validationContext.Items.TryGetValue(nameof(IUnitOfWork), out var service) &&
+		   service is IUnitOfWork uow &&
+		   uow.Session.Query<Employee>().Any(x => x.Id != Id && x.TimeTrackingUserId == userId))
+			yield return new ValidationResult("Этот ID уже привязан к другому сотруднику.", [nameof(TimeTrackingUserId)]);
+	}
 }
 
 public enum WorkingTimeMode {

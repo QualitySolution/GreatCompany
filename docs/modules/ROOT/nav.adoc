@@ -1,0 +1,6 @@
+.Руководство пользователя
+* xref:introduction.adoc[Введение]
+* xref:employees.adoc[Сотрудники]
+* xref:timesheet.adoc[Табель рабочего времени]
+* xref:worklogs.adoc[Система учёта времени]
+* xref:projects.adoc[Проекты]

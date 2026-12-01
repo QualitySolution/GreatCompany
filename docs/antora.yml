@@ -1,0 +1,12 @@
+name: greatcompany
+title: 'QS: Великая компания'
+version: ~
+start_page: introduction.adoc
+nav:
+- modules/ROOT/nav.adoc
+ext:
+  collector:
+    scan:
+      dir: GreatCompany/Integrations/Personnel
+      files: worklogs.proto
+      into: modules/ROOT/examples

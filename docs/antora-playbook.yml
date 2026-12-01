@@ -1,0 +1,22 @@
+site:
+  title: 'Документация QS: Великая компания'
+  url: https://doc.great.qs-it.ru
+  start_page: greatcompany::introduction.adoc
+
+content:
+  edit_url: ~
+  sources:
+  - url: ./..
+    branches: HEAD
+    start_path: docs
+
+ui:
+  bundle:
+    url: https://gitlab.com/qualitysolution-public/antora-ui-default-russian/-/jobs/artifacts/master/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+
+antora:
+  extensions:
+  - require: '@antora/collector-extension'
+  - require: '@antora/lunr-extension'
+    languages: [en, ru]

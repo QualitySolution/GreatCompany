@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GreatCompany.ViewModels.Personnel"
+             xmlns:analytics="clr-namespace:GreatCompany.ViewModels.Analytics"
+             xmlns:models="clr-namespace:GreatCompany.Data.Models.Personnel"
+             xmlns:converters="clr-namespace:QS.Project.Converters;assembly=QS.Project.Avalonia"
+             x:Class="GreatCompany.Views.Personnel.TimesheetView"
+             x:DataType="vm:TimesheetViewModel"
+             Background="{DynamicResource QsBrushCanvas}">
+    <UserControl.Resources>
+        <x:Double x:Key="DataGridSortIconMinWidth">0</x:Double>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="6,0" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel Margin="8">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <ComboBox ItemsSource="{x:Static vm:TimesheetViewModel.Months}" SelectedIndex="{Binding MonthIndex}"
+                      MinWidth="145" Margin="0,0,8,0" />
+            <NumericUpDown Value="{Binding Year}" Minimum="{x:Static vm:TimesheetViewModel.MinYear}"
+                           Maximum="{x:Static vm:TimesheetViewModel.MaxYear}" ParsingNumberStyle="None"
+                           FormatString="0" MinWidth="150" Margin="0,0,8,0" />
+            <ComboBox ItemsSource="{Binding Divisions}" SelectedItem="{Binding Division}"
+                      MinWidth="180" Margin="0,0,8,0">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="analytics:DivisionOption">
+                        <TextBlock Text="{Binding Title}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Content="Обновить" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
+            <Button Content="Обновить праздники" Command="{Binding OpenCalendarCommand}" />
+        </WrapPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Spacing="8">
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                       IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Text="Выберите день сотрудника, чтобы изменить часы или событие."
+                       IsVisible="{Binding !HasSelection}" />
+            <Border Classes="card" IsVisible="{Binding HasSelection}">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{Binding SelectionTitle}" FontWeight="SemiBold" />
+                    <WrapPanel>
+                        <TextBox Text="{Binding Hours}" Width="85" PlaceholderText="ч:мм" Margin="0,0,8,4" />
+                        <Button Content="Записать часы" Command="{Binding SaveHoursCommand}" Margin="0,0,8,4" />
+                        <Button Content="Убрать ручные часы" Command="{Binding ClearHoursCommand}"
+                                IsVisible="{Binding HasManualHours}" Margin="0,0,0,4" />
+                    </WrapPanel>
+                    <WrapPanel>
+                        <ComboBox ItemsSource="{x:Static vm:TimesheetViewModel.EventKinds}" SelectedItem="{Binding EventKind}"
+                                  PlaceholderText="Вид события" MinWidth="200" Margin="0,0,8,4">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:TimesheetEventKind">
+                                    <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <CalendarDatePicker SelectedDate="{Binding EventStart}" PlaceholderText="Начало" Margin="0,0,8,4" />
+                        <CalendarDatePicker SelectedDate="{Binding EventEnd}" PlaceholderText="Конец" Margin="0,0,8,4" />
+                        <Button Content="Сохранить событие" Command="{Binding SaveEventCommand}" Margin="0,0,8,4" />
+                        <Button Content="Удалить событие" Command="{Binding DeleteEventCommand}"
+                                IsVisible="{Binding HasEvent}" Margin="0,0,0,4" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        <DataGrid x:Name="grid" IsReadOnly="True" AutoGenerateColumns="False" FrozenColumnCount="1"
+                  SelectionMode="Single" CanUserReorderColumns="False" CanUserSortColumns="False"
+                  GridLinesVisibility="All" MinHeight="105" RowHeight="42" />
+    </DockPanel>
+</UserControl>

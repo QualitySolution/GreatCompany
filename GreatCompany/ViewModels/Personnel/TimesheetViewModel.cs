@@ -1,0 +1,198 @@
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using GreatCompany.Data.Analytics;
+using GreatCompany.Data.Models;
+using GreatCompany.Data.Models.Personnel;
+using GreatCompany.Data.Personnel;
+using GreatCompany.ViewModels.Analytics;
+using NHibernate;
+using QS.DomainModel.UoW;
+using QS.Navigation;
+using QS.ViewModels.Dialog;
+using ReactiveUI;
+
+namespace GreatCompany.ViewModels.Personnel;
+
+public class TimesheetViewModel : DialogViewModelBase {
+	public const decimal MinYear = 1000;
+	// Для запросов за год нужна дата начала следующего года.
+	public const decimal MaxYear = 9998;
+
+	readonly IUnitOfWorkFactory uowFactory;
+	int? eventId;
+
+	public TimesheetViewModel(INavigationManager navigation, IUnitOfWorkFactory uowFactory) : base(navigation) {
+		this.uowFactory = uowFactory;
+		Title = "Табель";
+		using(var uow = uowFactory.Create()) {
+			var all = uow.Session.Query<Division>().ToList();
+			Divisions = [
+				new DivisionOption("Все подразделения", all.Select(d => d.Id).ToArray()),
+				.. DivisionTree.Build(all).Select(d => new DivisionOption(new string(' ', 4 * d.Depth) + d.Division.Name, d.Ids))
+			];
+		}
+		division = Divisions[0];
+
+		SaveHoursCommand = ReactiveCommand.Create(() => SaveHours(clear: false));
+		ClearHoursCommand = ReactiveCommand.Create(() => SaveHours(clear: true));
+		SaveEventCommand = ReactiveCommand.Create(SaveEvent);
+		DeleteEventCommand = ReactiveCommand.Create(DeleteEvent);
+		RefreshCommand = ReactiveCommand.Create(Refresh);
+		OpenCalendarCommand = ReactiveCommand.Create(OpenCalendar);
+		Refresh();
+	}
+
+	public static IReadOnlyList<string> Months => AnalyticsViewModelBase.Months;
+	public static IReadOnlyList<TimesheetEventKind> EventKinds { get; } = Enum.GetValues<TimesheetEventKind>();
+	public IReadOnlyList<DivisionOption> Divisions { get; }
+
+	int year = DateTime.Today.Year;
+	public int Year { get => year; set => SetAndRefresh(ref year, value); }
+	int monthIndex = DateTime.Today.Month - 1;
+	public int MonthIndex { get => monthIndex; set => SetAndRefresh(ref monthIndex, value); }
+	DivisionOption? division;
+	public DivisionOption? Division { get => division; set => SetAndRefresh(ref division, value); }
+
+	Timesheet table = Timesheet.Empty;
+	public Timesheet Table { get => table; private set => SetField(ref table, value); }
+	public int? SelectedEmployeeId { get; private set; }
+	public DateTime? SelectedDate { get; private set; }
+	public bool HasSelection => SelectedEmployeeId.HasValue && SelectedDate.HasValue;
+	public bool HasEvent => eventId.HasValue;
+	bool hasManualHours;
+	public bool HasManualHours { get => hasManualHours; private set => SetField(ref hasManualHours, value); }
+
+	string selectionTitle = "";
+	public string SelectionTitle { get => selectionTitle; private set => SetField(ref selectionTitle, value); }
+	string? hours;
+	public string? Hours { get => hours; set => SetField(ref hours, value); }
+	TimesheetEventKind? eventKind;
+	public TimesheetEventKind? EventKind { get => eventKind; set => SetField(ref eventKind, value); }
+	DateTime? eventStart;
+	public DateTime? EventStart { get => eventStart; set => SetField(ref eventStart, value); }
+	DateTime? eventEnd;
+	public DateTime? EventEnd { get => eventEnd; set => SetField(ref eventEnd, value); }
+	string? error;
+	public string? Error { get => error; private set => SetField(ref error, value); }
+
+	public ICommand SaveHoursCommand { get; }
+	public ICommand ClearHoursCommand { get; }
+	public ICommand SaveEventCommand { get; }
+	public ICommand DeleteEventCommand { get; }
+	public ICommand RefreshCommand { get; }
+	public ICommand OpenCalendarCommand { get; }
+
+	public void SelectCell(TimesheetRow row, int dayIndex) {
+		if(dayIndex < 0 || dayIndex >= Table.Dates.Count) {
+			SelectedDate = null;
+			Error = null;
+			LoadEditor();
+			return;
+		}
+		var date = Table.Dates[dayIndex].Date;
+		if(SelectedEmployeeId == row.EmployeeId && SelectedDate == date)
+			return;
+
+		SelectedEmployeeId = row.EmployeeId;
+		SelectedDate = date;
+		Error = null;
+		LoadEditor();
+	}
+
+	void Refresh() {
+		Error = null;
+		if(Year < MinYear || Year > MaxYear || MonthIndex is < 0 or > 11 || Division == null) {
+			Table = Timesheet.Empty;
+		} else {
+			using var uow = uowFactory.Create();
+			Table = Timesheet.Load(uow.Session, new DateTime(Year, MonthIndex + 1, 1), Division.Ids);
+		}
+		LoadEditor();
+	}
+
+	void LoadEditor() {
+		var row = Table.Rows.FirstOrDefault(x => x.EmployeeId == SelectedEmployeeId);
+		var day = Table.Dates.FirstOrDefault(x => x.Date == SelectedDate);
+		if(row == null || day == null) {
+			SelectedEmployeeId = null;
+			SelectedDate = null;
+			SelectionTitle = "";
+			eventId = null;
+			HasManualHours = false;
+		} else {
+			var cell = row.Cells[day.Date.Day - 1];
+			SelectionTitle = $"{row.Name} · {day.Date:dd.MM.yyyy} · Дейофы за {day.Date.Year} год: {row.UsedDaysOff}/{TimesheetRules.DayOffLimit}";
+			Hours = cell.Minutes is int minutes ? TimesheetRules.FormatMinutes(minutes) : null;
+			HasManualHours = cell.ManualMinutes.HasValue;
+			eventId = cell.Event?.Id;
+			EventKind = cell.Event?.Kind;
+			EventStart = cell.Event?.StartDate ?? day.Date;
+			EventEnd = cell.Event?.EndDate ?? day.Date;
+		}
+		OnPropertyChanged(nameof(HasSelection));
+		OnPropertyChanged(nameof(HasEvent));
+	}
+
+	void SaveHours(bool clear) {
+		if(SelectedDate is not DateTime date)
+			return;
+		var minutes = 0;
+		if(!clear && !TimesheetRules.TryParseMinutes(Hours, out minutes)) {
+			Error = "Укажите время в формате ч:мм, от 0:00 до 24:00.";
+			return;
+		}
+		EditEmployee((session, employee) => {
+			Timesheet.SaveHours(session, employee, date, clear ? null : minutes);
+			return null;
+		});
+	}
+
+	void SaveEvent() {
+		if(EventStart is not DateTime from || EventEnd is not DateTime to || EventKind is not TimesheetEventKind kind
+			|| from.Year < MinYear || to.Year > MaxYear || from.Date > to.Date) {
+			Error = $"Выберите вид события и корректный период в диапазоне {MinYear}–{MaxYear}.";
+			return;
+		}
+		EditEmployee((session, employee) => Timesheet.SaveEvent(session, employee, eventId, from.Date, to.Date, kind));
+	}
+
+	void DeleteEvent() {
+		if(eventId is not int id)
+			return;
+		EditEmployee((session, employee) => {
+			Timesheet.DeleteEvent(session, employee, id);
+			return null;
+		});
+	}
+
+	void OpenCalendar() {
+		var page = NavigationManager.OpenViewModel<CalendarImportViewModel, int>(this, Year, OpenPageOptions.AsSlave);
+		page.PageClosed += (_, args) => {
+			if(args.CloseSource == CloseSource.Save)
+				Refresh();
+		};
+	}
+
+	void EditEmployee(Func<ISession, Employee, string?> change) {
+		if(SelectedEmployeeId is int id)
+			Edit(session => session.Get<Employee>(id, LockMode.Upgrade) is Employee employee
+				? change(session, employee)
+				: "Сотрудник уже удалён. Обновите табель.");
+	}
+
+	void Edit(Func<ISession, string?> change) {
+		using(var uow = uowFactory.Create()) {
+			using var transaction = uow.Session.BeginTransaction();
+			Error = change(uow.Session);
+			if(Error != null)
+				return;
+			transaction.Commit();
+		}
+		Refresh();
+	}
+
+	void SetAndRefresh<T>(ref T field, T value, [CallerMemberName] string propertyName = "") {
+		if(SetField(ref field, value, propertyName))
+			Refresh();
+	}
+}

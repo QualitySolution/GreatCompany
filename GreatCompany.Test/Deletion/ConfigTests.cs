@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using GreatCompany.Data.Models.Personnel;
 using NHibernate.Mapping;
 using NUnit.Framework;
 using QS.Deletion.Configuration;
@@ -12,6 +13,7 @@ namespace GreatCompany.Test.Deletion
 	{
 		static ConfigTests() {
 			AddIgnoredClass(typeof(QS.Project.Domain.UserBase), "Системный пользователь управляется вне приложения.");
+			AddIgnoredClass(typeof(TimesheetCalendarDay), "Производственный календарь изменяется только при загрузке.");
 			NhConfiguration = ConfigureOneTime.GetConfigureNh();
 			DeleteConfig = ConfigureOneTime.GetConfigureDeletion();
 		}

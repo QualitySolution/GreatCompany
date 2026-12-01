@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GreatCompany.ViewModels.Personnel"
+             x:Class="GreatCompany.Views.Personnel.CalendarImportView"
+             x:DataType="vm:CalendarImportViewModel" Width="345">
+    <StackPanel Margin="16" Spacing="8" IsEnabled="{Binding !IsBusy}">
+        <TextBlock Text="Год производственного календаря" />
+        <NumericUpDown Value="{Binding Year}" ParsingNumberStyle="None" FormatString="0" />
+        <TextBlock Text="{Binding BusyOperationTitle}" IsVisible="{Binding IsBusy}" />
+        <TextBlock Text="{Binding Error}" TextWrapping="Wrap"
+                   IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Загрузить" IsDefault="True" Command="{Binding LoadCommand}" />
+            <Button Content="Отмена" IsCancel="True" Command="{Binding CancelCommand}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -1,4 +1,4 @@
-using GreatCompany.Data.Models;
+﻿using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using QS.Deletion.Configuration;
 
@@ -24,6 +24,7 @@ public static class DeletionConfiguration {
 
 		configuration.AddHibernateDeleteInfo<Project>()
 			.AddClearDependence<Project>(x => x.ParentProject)
+			.AddClearDependence<TimesheetEntry>(x => x.Project)
 			.AddClearDependence<PlannedIncome>(x => x.Project)
 			.AddClearDependence<ActualIncome>(x => x.Project)
 			.AddClearDependence<AccrualTemplate>(x => x.Project)
@@ -61,7 +62,11 @@ public static class DeletionConfiguration {
 		configuration.AddHibernateDeleteInfo<ActualIncome>();
 		configuration.AddHibernateDeleteInfo<ActualExpense>();
 		configuration.AddHibernateDeleteInfo<ActualTransfer>();
-		configuration.AddHibernateDeleteInfo<Employee>();
+		configuration.AddHibernateDeleteInfo<Employee>()
+			.AddDeleteDependence<TimesheetEntry>(x => x.Employee)
+			.AddDeleteDependence<TimesheetEvent>(x => x.Employee);
+		configuration.AddHibernateDeleteInfo<TimesheetEntry>();
+		configuration.AddHibernateDeleteInfo<TimesheetEvent>();
 		// созданные по шаблону планы остаются, теряют только ссылку на него
 		configuration.AddHibernateDeleteInfo<AccrualTemplate>()
 			.AddClearDependence<PlannedIncome>(x => x.AccrualTemplate);

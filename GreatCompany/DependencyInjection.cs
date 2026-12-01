@@ -2,6 +2,7 @@ using Autofac;
 using FluentNHibernate.Conventions;
 using GreatCompany.Data;
 using GreatCompany.Data.Mappings;
+using GreatCompany.Integrations.Personnel;
 using GreatCompany.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using QS.Cloud.Client;
@@ -156,6 +157,7 @@ internal static class DependencyInjection {
 			.AsSelf();
 
 		builder.RegisterType<CardDependencies>().AsSelf();
+		builder.RegisterType<ProductionCalendar>();
 
 		return builder;
 	}

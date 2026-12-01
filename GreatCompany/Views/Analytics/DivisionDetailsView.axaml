@@ -29,7 +29,7 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <ComboBox ItemsSource="{x:Static vm:DivisionDetailsViewModel.ColumnModes}" SelectedItem="{Binding Columns}" Width="140" Margin="0,0,8,8">
+                <ComboBox ItemsSource="{x:Static vm:DivisionDetailsViewModel.ColumnModes}" SelectedItem="{Binding Columns}" MinWidth="140" Margin="0,0,8,8">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="analytics:CashFlowColumns">
                             <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />

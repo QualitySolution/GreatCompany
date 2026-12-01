@@ -35,6 +35,23 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.Map(x => x.TimeMode).CustomSqlType(EnumColumnType<WorkingTimeMode>()).Not.Nullable();
 			map.Map(x => x.IsArchived).Not.Nullable();
 		});
+		model.Override<TimesheetEntry>(map => {
+			map.Table("timesheet_entries");
+			map.References(x => x.Employee).Not.Nullable();
+			map.Map(x => x.Date).CustomType("Date").CustomSqlType("date").Not.Nullable();
+			map.Map(x => x.Minutes).Not.Nullable();
+			map.Map(x => x.Source).CustomSqlType(EnumColumnType<TimesheetTimeSource>()).Not.Nullable();
+		});
+		model.Override<TimesheetEvent>(map => {
+			map.References(x => x.Employee).Not.Nullable();
+			map.Map(x => x.StartDate).CustomType("Date").CustomSqlType("date").Not.Nullable();
+			map.Map(x => x.EndDate).CustomType("Date").CustomSqlType("date").Not.Nullable();
+			map.Map(x => x.Kind).CustomSqlType(EnumColumnType<TimesheetEventKind>()).Not.Nullable();
+		});
+		model.Override<TimesheetCalendarDay>(map => {
+			map.Map(x => x.Date).CustomType("Date").CustomSqlType("date").Not.Nullable().Unique();
+			map.Map(x => x.DayType).CustomSqlType(EnumColumnType<CalendarDayType>()).Not.Nullable();
+		});
 		return model;
 	}
 

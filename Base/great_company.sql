@@ -92,6 +92,56 @@ CREATE TABLE `employees` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `timesheet_entries`
+--
+
+DROP TABLE IF EXISTS `timesheet_entries`;
+CREATE TABLE `timesheet_entries` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `employee_id` int(10) unsigned NOT NULL,
+  `date` date NOT NULL,
+  `minutes` int(11) NOT NULL,
+  `source` enum('Manual','Worklogs') NOT NULL,
+  `project_id` int(10) unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_timesheet_entries_employee_date` (`employee_id`,`date`),
+  KEY `idx_timesheet_entries_date` (`date`),
+  CONSTRAINT `fk_timesheet_entries_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`id`),
+  CONSTRAINT `fk_timesheet_entries_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`),
+  CONSTRAINT `ck_timesheet_entries_minutes` CHECK (`minutes` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Table structure for table `timesheet_events`
+--
+
+DROP TABLE IF EXISTS `timesheet_events`;
+CREATE TABLE `timesheet_events` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `employee_id` int(10) unsigned NOT NULL,
+  `start_date` date NOT NULL,
+  `end_date` date NOT NULL,
+  `kind` enum('AnnualLeave','UnpaidLeave','StudyLeave','Absence','SickLeave','DayOff') NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_timesheet_events_employee_dates` (`employee_id`,`start_date`,`end_date`),
+  CONSTRAINT `fk_timesheet_events_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`id`),
+  CONSTRAINT `ck_timesheet_events_period` CHECK (`start_date` <= `end_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Table structure for table `timesheet_calendar_days`
+--
+
+DROP TABLE IF EXISTS `timesheet_calendar_days`;
+CREATE TABLE `timesheet_calendar_days` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `date` date NOT NULL,
+  `day_type` enum('DayOff','Holiday','Working','Shortened') NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_timesheet_calendar_days_date` (`date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
 -- Table structure for table `accounts`
 --
 

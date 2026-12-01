@@ -136,6 +136,11 @@
                                 <fi:FluentIconSource Icon="People" />
                             </fa:FANavigationViewItem.IconSource>
                         </fa:FANavigationViewItem>
+                        <fa:FANavigationViewItem x:Name="timesheetMenuItem" Content="Табель">
+                            <fa:FANavigationViewItem.IconSource>
+                                <fi:FluentIconSource Icon="Calendar" />
+                            </fa:FANavigationViewItem.IconSource>
+                        </fa:FANavigationViewItem>
                     </fa:FANavigationViewItem.MenuItems>
                 </fa:FANavigationViewItem>
                 <fa:FANavigationViewItem x:Name="analyticsMenuItem" Content="Аналитика">

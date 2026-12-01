@@ -8,6 +8,7 @@ using GreatCompany.Journal.ViewModels.Personnel;
 using GreatCompany.Journal.ViewModels.Reference;
 using GreatCompany.Journal.ViewModels.Templates;
 using GreatCompany.ViewModels.Analytics;
+using GreatCompany.ViewModels.Personnel;
 using QS.Navigation;
 using QS.Project.Versioning.ViewModels;
 using System.ComponentModel;
@@ -137,6 +138,7 @@ public partial class MainWindow : FAAppWindow {
 		RegMenuItem<ProjectJournalViewModel>(projectsMenuItem);
 		RegMenuItem<DivisionJournalViewModel>(divisionsMenuItem);
 		RegMenuItem<EmployeeJournalViewModel>(employeesMenuItem);
+		RegMenuItem<TimesheetViewModel>(timesheetMenuItem);
 		RegMenuItem<AccountJournalViewModel>(accountsMenuItem);
 		RegMenuItem<IncomeArticleJournalViewModel>(incomeArticlesMenuItem);
 		RegMenuItem<ExpenseArticleJournalViewModel>(expenseArticlesMenuItem);

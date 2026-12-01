@@ -65,6 +65,11 @@ public class TimesheetRulesTest {
 	[TestCase("", false, 0, Description = "Пустой ввод отличается от нуля часов.")]
 	[TestCase("8:60", false, 0, Description = "Минуты за пределами часа отклоняются.")]
 	[TestCase("24:01", false, 0, Description = "Время за пределами суток отклоняется.")]
+	[TestCase("8", true, 480, Description = "Целое число при ручном вводе означает часы.")]
+	[TestCase("8.5", true, 510, Description = "Дробная часть часа с точкой переводится в минуты.")]
+	[TestCase("0,5", true, 30, Description = "Дробные часы можно ввести с запятой.")]
+	[TestCase("0.025", true, 2, Description = "Полторы минуты округляются до двух.")]
+	[TestCase("24.01", false, 0, Description = "Дробные часы за пределами суток отклоняются.")]
 	public void ParsesManualHours(string input, bool valid, int expectedMinutes) {
 		Assert.That(TimesheetRules.TryParseMinutes(input, out var minutes), Is.EqualTo(valid));
 		Assert.That(minutes, Is.EqualTo(expectedMinutes));

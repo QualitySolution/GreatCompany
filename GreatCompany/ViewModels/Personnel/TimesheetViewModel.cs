@@ -138,7 +138,7 @@ public class TimesheetViewModel : DialogViewModelBase {
 			return;
 		var minutes = 0;
 		if(!clear && !TimesheetRules.TryParseMinutes(Hours, out minutes)) {
-			Error = "Укажите время в формате ч:мм, от 0:00 до 24:00.";
+			Error = "Укажите время от 0 до 24 часов, например 8, 8.5 или 8:30.";
 			return;
 		}
 		EditEmployee((session, employee) => {

@@ -32,6 +32,15 @@ public static class TimesheetRules {
 	public static bool TryParseMinutes(string? input, out int minutes) {
 		minutes = 0;
 		var parts = input?.Trim().Split(':');
+		if(parts is [var value]) {
+			if(!decimal.TryParse(value.Replace(',', '.'), NumberStyles.AllowDecimalPoint,
+				CultureInfo.InvariantCulture, out var decimalHours) || decimalHours > 24)
+				return false;
+
+			minutes = (int)Math.Round(decimalHours * 60, MidpointRounding.AwayFromZero);
+			return true;
+		}
+
 		if(parts is not { Length: 2 } || parts[1].Length != 2
 			|| !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var hours)
 			|| !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var remainder)

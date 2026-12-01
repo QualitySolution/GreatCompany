@@ -44,7 +44,7 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="{Binding SelectionTitle}" FontWeight="SemiBold" />
                     <WrapPanel>
-                        <TextBox Text="{Binding Hours}" Width="85" PlaceholderText="ч:мм" Margin="0,0,8,4" />
+                        <TextBox Text="{Binding Hours}" Width="120" PlaceholderText="8,5 или 8:30" Margin="0,0,8,4" />
                         <Button Content="Записать часы" Command="{Binding SaveHoursCommand}" Margin="0,0,8,4" />
                         <Button Content="Убрать ручные часы" Command="{Binding ClearHoursCommand}"
                                 IsVisible="{Binding HasManualHours}" Margin="0,0,0,4" />

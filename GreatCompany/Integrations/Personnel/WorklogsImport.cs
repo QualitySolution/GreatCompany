@@ -1,0 +1,94 @@
+using System.Globalization;
+using System.Net.Http;
+using GreatCompany.Data.Models;
+using GreatCompany.Data.Models.Personnel;
+using Grpc.Core;
+using Grpc.Net.Client;
+using QS.BaseParameters;
+using QS.DomainModel.UoW;
+using QS.Worklogs;
+
+namespace GreatCompany.Integrations.Personnel;
+
+public sealed class WorklogsImport(ParametersService parameters, IUnitOfWorkFactory uowFactory) {
+	public async Task<(string? Error, int UnlinkedUsers)> Import(DateTime month, int? employeeId) {
+		parameters.ReloadParameters();
+		var token = parameters.All.GetValueOrDefault("WorklogsApiToken");
+		if(string.IsNullOrWhiteSpace(token))
+			return ("Укажите токен в параметре базы WorklogsApiToken.", 0);
+		if(!Uri.TryCreate(parameters.All.GetValueOrDefault("WorklogsApiUrl"), UriKind.Absolute, out var address)
+			|| address.Scheme != Uri.UriSchemeHttps)
+			return ("Укажите HTTPS-адрес в параметре базы WorklogsApiUrl.", 0);
+
+		var request = new GetWorklogsRequest { Month = month.ToString("yyyy-MM", CultureInfo.InvariantCulture) };
+		if(employeeId is int id) {
+			using var uow = uowFactory.Create();
+			var userId = uow.Session.Get<Employee>(id)?.TimeTrackingUserId;
+			if(userId is null or 0)
+				return ("У выбранного сотрудника не задан ID в системе учёта трудозатрат.", 0);
+			request.UserIds.Add(userId.Value);
+		}
+
+		using var channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions {
+			HttpHandler = new HttpClientHandler(), DisposeHttpClient = true
+		});
+		using var call = new Worklogs.WorklogsClient(channel).GetWorklogsAsync(request,
+			new Metadata { { "authorization", $"Bearer {token.Trim()}" } }, deadline: DateTime.UtcNow.AddSeconds(30));
+		var response = await call.ResponseAsync;
+		if(response.Month != request.Month || (request.UserIds.Count > 0 && (response.Users.Count != 1 || response.Users[0].Id != request.UserIds[0])))
+			return ("Worklogs вернул ответ за другой месяц или для другого сотрудника.", 0);
+
+		return ReplaceMonth(month, employeeId, response);
+	}
+
+	(string? Error, int UnlinkedUsers) ReplaceMonth(DateTime month, int? employeeId, GetWorklogsResponse response) {
+		var end = month.AddMonths(1);
+		using var uow = uowFactory.Create();
+		var session = uow.Session;
+		using var transaction = session.BeginTransaction();
+		var query = session.QueryOver<Employee>().Where(e => e.TimeTrackingUserId != null);
+		if(employeeId is int id)
+			query.Where(e => e.Id == id);
+		var employees = query.OrderBy(e => e.Id).Asc.Lock().Upgrade.List().ToDictionary(e => e.TimeTrackingUserId!.Value);
+		if(employeeId.HasValue && (employees.Count != 1 || !employees.ContainsKey(response.Users[0].Id)))
+			return ("ID сотрудника изменился. Обновите трудозатраты ещё раз.", 0);
+
+		var entries = new List<TimesheetEntry>();
+		var unlinkedUsers = 0;
+		foreach(var user in response.Users) {
+			if(!employees.TryGetValue(user.Id, out var employee)) {
+				unlinkedUsers++;
+				continue;
+			}
+
+			foreach(var worklog in user.Entries) {
+				if(!DateTime.TryParseExact(worklog.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+					|| date < month || date >= end || worklog.Minutes > int.MaxValue)
+					return ("Worklogs вернул некорректную дату или количество минут.", 0);
+
+				Project? project = null;
+				if(worklog.HasProjectId) {
+					project = worklog.ProjectId <= int.MaxValue ? session.Get<Project>((int)worklog.ProjectId) : null;
+					if(project == null)
+						return ($"Проект с ID {worklog.ProjectId} из Worklogs отсутствует в базе.", 0);
+				}
+
+				entries.Add(new TimesheetEntry {
+					Employee = employee, Date = date, Source = TimesheetTimeSource.Worklogs, Project = project, Minutes = (int)worklog.Minutes
+				});
+			}
+		}
+
+		var ids = employees.Values.Select(e => e.Id).ToArray();
+		if(ids.Length > 0) {
+			var previous = session.Query<TimesheetEntry>().Where(e => e.Source == TimesheetTimeSource.Worklogs
+				&& e.Date >= month && e.Date < end && ids.Contains(e.Employee.Id)).ToList();
+			foreach(var entry in previous)
+				session.Delete(entry);
+			foreach(var entry in entries)
+				session.Save(entry);
+		}
+		transaction.Commit();
+		return (null, unlinkedUsers);
+	}
+}

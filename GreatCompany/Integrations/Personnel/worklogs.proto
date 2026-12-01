@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package qs.worklogs;
+
+option csharp_namespace = "QS.Worklogs";
+
+service Worklogs {
+  rpc GetWorklogs(GetWorklogsRequest) returns (GetWorklogsResponse);
+}
+
+message GetWorklogsRequest {
+  string month = 1; // YYYY-MM
+  repeated uint32 user_ids = 2; // Пустой список — все пользователи с трудозатратами за месяц.
+}
+
+message GetWorklogsResponse {
+  string month = 1;
+  repeated UserWorklogs users = 2;
+}
+
+message UserWorklogs {
+  uint32 id = 1;
+  string name = 2; // Имя пользователя из справочника источника.
+  repeated Worklog entries = 3;
+}
+
+message Worklog {
+  string date = 1; // YYYY-MM-DD
+  optional uint32 project_id = 2; // Проект в «Великой компании».
+  uint64 minutes = 3;
+}

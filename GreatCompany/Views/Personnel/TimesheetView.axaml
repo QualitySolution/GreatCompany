@@ -17,24 +17,29 @@
         </Style>
     </UserControl.Styles>
     <DockPanel Margin="8">
-        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <ComboBox ItemsSource="{x:Static vm:TimesheetViewModel.Months}" SelectedIndex="{Binding MonthIndex}"
-                      MinWidth="145" Margin="0,0,8,0" />
-            <NumericUpDown Value="{Binding Year}" Minimum="{x:Static vm:TimesheetViewModel.MinYear}"
-                           Maximum="{x:Static vm:TimesheetViewModel.MaxYear}" ParsingNumberStyle="None"
-                           FormatString="0" MinWidth="150" Margin="0,0,8,0" />
-            <ComboBox ItemsSource="{Binding Divisions}" SelectedItem="{Binding Division}"
-                      MinWidth="180" Margin="0,0,8,0">
-                <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="analytics:DivisionOption">
-                        <TextBlock Text="{Binding Title}" />
-                    </DataTemplate>
-                </ComboBox.ItemTemplate>
-            </ComboBox>
-            <Button Content="Обновить" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
-            <Button Content="Обновить праздники" Command="{Binding OpenCalendarCommand}" />
-        </WrapPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <WrapPanel>
+                <ComboBox ItemsSource="{x:Static vm:TimesheetViewModel.Months}" SelectedIndex="{Binding MonthIndex}"
+                          MinWidth="145" Margin="0,0,8,0" />
+                <NumericUpDown Value="{Binding Year}" Minimum="{x:Static vm:TimesheetViewModel.MinYear}"
+                               Maximum="{x:Static vm:TimesheetViewModel.MaxYear}" ParsingNumberStyle="None"
+                               FormatString="0" MinWidth="150" Margin="0,0,8,0" />
+                <ComboBox ItemsSource="{Binding Divisions}" SelectedItem="{Binding Division}"
+                          MinWidth="180" Margin="0,0,8,0">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="analytics:DivisionOption">
+                            <TextBlock Text="{Binding Title}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Content="Обновить" Command="{Binding RefreshCommand}" Margin="0,0,8,0" />
+                <Button Content="Загрузить часы за месяц" Command="{Binding LoadWorklogsCommand}" IsEnabled="{Binding !IsBusy}" />
+            </WrapPanel>
+            <Button Grid.Column="1" Content="Обновить праздники" Command="{Binding OpenCalendarCommand}"
+                    VerticalAlignment="Top" Margin="8,0,0,0" />
+        </Grid>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Spacing="8">
+            <TextBlock Text="{Binding BusyOperationTitle}" IsVisible="{Binding IsBusy}" />
             <TextBlock Text="{Binding Error}" TextWrapping="Wrap"
                        Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                        IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -47,7 +52,9 @@
                         <TextBox Text="{Binding Hours}" Width="120" PlaceholderText="8,5 или 8:30" Margin="0,0,8,4" />
                         <Button Content="Записать часы" Command="{Binding SaveHoursCommand}" Margin="0,0,8,4" />
                         <Button Content="Убрать ручные часы" Command="{Binding ClearHoursCommand}"
-                                IsVisible="{Binding HasManualHours}" Margin="0,0,0,4" />
+                                IsVisible="{Binding HasManualHours}" Margin="0,0,8,4" />
+                        <Button Content="Загрузить часы сотрудника за месяц" Command="{Binding LoadEmployeeWorklogsCommand}"
+                                IsEnabled="{Binding !IsBusy}" Margin="0,0,0,4" />
                     </WrapPanel>
                     <WrapPanel>
                         <ComboBox ItemsSource="{x:Static vm:TimesheetViewModel.EventKinds}" SelectedItem="{Binding EventKind}"

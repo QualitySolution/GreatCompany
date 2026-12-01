@@ -158,6 +158,7 @@ internal static class DependencyInjection {
 
 		builder.RegisterType<CardDependencies>().AsSelf();
 		builder.RegisterType<ProductionCalendar>();
+		builder.RegisterType<WorklogsImport>();
 
 		return builder;
 	}

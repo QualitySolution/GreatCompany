@@ -4,8 +4,10 @@ using GreatCompany.Data.Analytics;
 using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using GreatCompany.Data.Personnel;
+using GreatCompany.Integrations.Personnel;
 using GreatCompany.ViewModels.Analytics;
 using NHibernate;
+using QS.Dialog;
 using QS.DomainModel.UoW;
 using QS.Navigation;
 using QS.ViewModels.Dialog;
@@ -19,10 +21,15 @@ public class TimesheetViewModel : DialogViewModelBase {
 	public const decimal MaxYear = 9998;
 
 	readonly IUnitOfWorkFactory uowFactory;
+	readonly WorklogsImport worklogs;
+	readonly IInteractiveMessage interactive;
 	int? eventId;
 
-	public TimesheetViewModel(INavigationManager navigation, IUnitOfWorkFactory uowFactory) : base(navigation) {
+	public TimesheetViewModel(INavigationManager navigation, IUnitOfWorkFactory uowFactory, WorklogsImport worklogs,
+		IInteractiveMessage interactive) : base(navigation) {
 		this.uowFactory = uowFactory;
+		this.worklogs = worklogs;
+		this.interactive = interactive;
 		Title = "Табель";
 		using(var uow = uowFactory.Create()) {
 			var all = uow.Session.Query<Division>().ToList();
@@ -39,6 +46,13 @@ public class TimesheetViewModel : DialogViewModelBase {
 		DeleteEventCommand = ReactiveCommand.Create(DeleteEvent);
 		RefreshCommand = ReactiveCommand.Create(Refresh);
 		OpenCalendarCommand = ReactiveCommand.Create(OpenCalendar);
+		var loadWorklogs = ReactiveCommand.CreateFromTask(() => LoadWorklogs(null));
+		loadWorklogs.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		LoadWorklogsCommand = loadWorklogs;
+		var loadEmployeeWorklogs = ReactiveCommand.CreateFromTask(() =>
+			SelectedEmployeeId is int id ? LoadWorklogs(id) : Task.CompletedTask);
+		loadEmployeeWorklogs.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		LoadEmployeeWorklogsCommand = loadEmployeeWorklogs;
 		Refresh();
 	}
 
@@ -81,6 +95,8 @@ public class TimesheetViewModel : DialogViewModelBase {
 	public ICommand DeleteEventCommand { get; }
 	public ICommand RefreshCommand { get; }
 	public ICommand OpenCalendarCommand { get; }
+	public ICommand LoadWorklogsCommand { get; }
+	public ICommand LoadEmployeeWorklogsCommand { get; }
 
 	public void SelectCell(TimesheetRow row, int dayIndex) {
 		if(dayIndex < 0 || dayIndex >= Table.Dates.Count) {
@@ -171,6 +187,24 @@ public class TimesheetViewModel : DialogViewModelBase {
 			if(args.CloseSource == CloseSource.Save)
 				Refresh();
 		};
+	}
+
+	async Task LoadWorklogs(int? employeeId) {
+		if(IsBusy || Table.Dates.Count == 0)
+			return;
+
+		Error = null;
+		(string? Error, int UnlinkedUsers) result;
+		using(BeginBusyOperation("Загрузка часов из Worklogs…"))
+			result = await worklogs.Import(Table.Dates[0].Date, employeeId);
+		if(result.Error != null) {
+			Error = result.Error;
+			return;
+		}
+
+		Refresh();
+		if(result.UnlinkedUsers > 0)
+			interactive.ShowMessage(ImportanceLevel.Info, $"Пользователи Worklogs без привязки к сотруднику: {result.UnlinkedUsers}.", Title);
 	}
 
 	void EditEmployee(Func<ISession, Employee, string?> change) {

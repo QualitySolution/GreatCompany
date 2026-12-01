@@ -10,6 +10,40 @@ namespace GreatCompany.Test;
 
 [TestFixture]
 public class TimesheetRulesTest {
+	[TestCase(419, 7, 419, Description = "Ниже дневного порога табель учитывает фактические минуты.")]
+	[TestCase(420, 7, 480, Description = "Семь часов при пороге семь засчитываются как восемь.")]
+	[TestCase(450, 7, 480, Description = "Семь с половиной часов засчитываются как восемь.")]
+	[TestCase(510, 7, 510, Description = "Часы сверх восьми учитываются полностью.")]
+	[TestCase(450, null, 450, Description = "Без дневного порога учитываются фактические часы.")]
+	[TestCase(null, 7, null, Description = "Пустой день остаётся пустым при расчёте часов табеля.")]
+	public void CountsPayrollMinutes(int? actual, int? threshold, int? expected) {
+		Assert.That(TimesheetRules.PayrollMinutes(actual, threshold), Is.EqualTo(expected));
+	}
+
+	[Test(Description = "Месячный итог для зарплаты складывает дневные часы с учётом ручной правки и порога.")]
+	public void TotalsPayrollHoursByDay() {
+		var first = new TimesheetCell(420, 300, null, true, 7);
+		var second = new TimesheetCell(null, 360, null, true, 7);
+		var row = new TimesheetRow(1, "Сотрудник", false, 0, [first, second]);
+
+		Assert.That(first.GetText(false), Is.EqualTo("7:00"));
+		Assert.That(first.GetText(true), Is.EqualTo("8:00"));
+		Assert.That(row.Total, Is.EqualTo("13:00"));
+		Assert.That(row.PayrollTotal, Is.EqualTo("14:00"));
+	}
+
+	[Test(Description = "Дейоф даёт восемь часов табеля за рабочий день и не меняет фактические часы.")]
+	public void IncludesDayOffInPayrollTotal() {
+		var dayOff = new TimesheetEvent { Kind = TimesheetEventKind.DayOff };
+		var workingDay = new TimesheetCell(null, 120, dayOff, true);
+		var weekend = new TimesheetCell(null, null, dayOff, false);
+		var row = new TimesheetRow(1, "Сотрудник", false, 1, [workingDay, weekend]);
+
+		Assert.That(workingDay.GetText(true), Is.EqualTo("ДФ\n8:00"));
+		Assert.That(row.Total, Is.EqualTo("2:00"));
+		Assert.That(row.PayrollTotal, Is.EqualTo("8:00"));
+	}
+
 	[TestCase(390, 390, Description = "Ручная правка заменяет итог табеля и сохраняет исходную сумму из Worklogs.")]
 	[TestCase(0, 0, Description = "Явный ручной ноль имеет приоритет над часами из Worklogs.")]
 	[TestCase(null, 450, Description = "Без ручной правки табель показывает сумму Worklogs по всем проектам и без проекта.")]

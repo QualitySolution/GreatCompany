@@ -20,6 +20,7 @@ public partial class TimesheetView : UserControl {
 	static readonly IBrush Conflict = new SolidColorBrush(Color.FromArgb(75, 219, 142, 28));
 	TimesheetViewModel? viewModel;
 	IReadOnlyList<TimesheetDate> dates = [];
+	bool showPayrollHours;
 	bool rebuilding;
 
 	public TimesheetView() {
@@ -42,16 +43,19 @@ public partial class TimesheetView : UserControl {
 	}
 
 	void OnViewModelChanged(object? sender, PropertyChangedEventArgs e) {
-		if(e.PropertyName == nameof(TimesheetViewModel.Table))
+		if(e.PropertyName is nameof(TimesheetViewModel.Table) or nameof(TimesheetViewModel.ShowPayrollHours))
 			RefreshGrid();
 	}
 
 	void RefreshGrid() {
 		var table = viewModel?.Table ?? Timesheet.Empty;
+		var payroll = viewModel?.ShowPayrollHours == true;
 		rebuilding = true;
 		try {
-			if(grid.Columns.Count == 0 || !dates.SequenceEqual(table.Dates))
+			if(grid.Columns.Count == 0 || showPayrollHours != payroll || !dates.SequenceEqual(table.Dates)) {
+				showPayrollHours = payroll;
 				BuildColumns(table.Dates);
+			}
 			grid.ItemsSource = table.Rows;
 			var selectedRow = table.Rows.FirstOrDefault(row => row.EmployeeId == viewModel?.SelectedEmployeeId);
 			if(selectedRow != null && viewModel?.SelectedDate is DateTime date
@@ -82,24 +86,24 @@ public partial class TimesheetView : UserControl {
 				Header = header,
 				Width = new DataGridLength(1, DataGridLengthUnitType.Star),
 				MinWidth = 30,
-				CellTemplate = new FuncDataTemplate<TimesheetRow>((row, _) => row == null ? null : CreateCell(row.Cells[index]))
+				CellTemplate = new FuncDataTemplate<TimesheetRow>((row, _) => row == null ? null : CreateCell(row.Cells[index], showPayrollHours))
 			});
 		}
 		grid.Columns.Add(new DataGridTextColumn {
 			Header = "Итого",
-			Binding = new Binding(nameof(TimesheetRow.Total)),
+			Binding = new Binding(showPayrollHours ? nameof(TimesheetRow.PayrollTotal) : nameof(TimesheetRow.Total)),
 			Width = new DataGridLength(1.6, DataGridLengthUnitType.Star),
 			MinWidth = 60
 		});
 	}
 
-	static Control CreateCell(TimesheetCell cell) {
+	static Control CreateCell(TimesheetCell cell, bool showPayrollHours) {
 		var border = new Border {
 			Background = cell.Event != null
 				? cell.Minutes > 0 ? Conflict : Absence
 				: cell.IsWorkingDay ? null : Nonworking,
 			Child = new TextBlock {
-				Text = cell.Text,
+				Text = cell.GetText(showPayrollHours),
 				FontSize = 12,
 				HorizontalAlignment = HorizontalAlignment.Center,
 				VerticalAlignment = VerticalAlignment.Center,

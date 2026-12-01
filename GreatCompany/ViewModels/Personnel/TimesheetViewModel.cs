@@ -66,6 +66,8 @@ public class TimesheetViewModel : DialogViewModelBase {
 	public int MonthIndex { get => monthIndex; set => SetAndRefresh(ref monthIndex, value); }
 	DivisionOption? division;
 	public DivisionOption? Division { get => division; set => SetAndRefresh(ref division, value); }
+	bool showPayrollHours;
+	public bool ShowPayrollHours { get => showPayrollHours; set => SetField(ref showPayrollHours, value); }
 
 	Timesheet table = Timesheet.Empty;
 	public Timesheet Table { get => table; private set => SetField(ref table, value); }

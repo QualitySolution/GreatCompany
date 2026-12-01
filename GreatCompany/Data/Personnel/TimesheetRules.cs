@@ -5,6 +5,12 @@ namespace GreatCompany.Data.Personnel;
 
 public static class TimesheetRules {
 	public const int DayOffLimit = 4;
+	public const int FullDayMinutes = 8 * 60;
+
+	public static int? PayrollMinutes(int? actualMinutes, decimal? thresholdHours) =>
+		actualMinutes is int minutes && thresholdHours is decimal threshold && minutes >= threshold * 60
+			? Math.Max(minutes, FullDayMinutes)
+			: actualMinutes;
 
 	public static bool IsWorkingDay(DateTime date, CalendarDayType? type) => type switch {
 		CalendarDayType.Working or CalendarDayType.Shortened => true,

@@ -8,10 +8,15 @@ public record TimesheetDate(DateTime Date, CalendarDayType? DayType) {
 	public bool IsWorkingDay => TimesheetRules.IsWorkingDay(Date, DayType);
 }
 
-public record TimesheetCell(int? ManualMinutes, int? RecordedMinutes, TimesheetEvent? Event, bool IsWorkingDay) {
+public record TimesheetCell(int? ManualMinutes, int? RecordedMinutes, TimesheetEvent? Event, bool IsWorkingDay,
+	decimal? PayrollThresholdHours = null) {
 	public int? Minutes => ManualMinutes ?? RecordedMinutes;
+	public int? PayrollMinutes => Event?.Kind == TimesheetEventKind.DayOff && IsWorkingDay
+		? TimesheetRules.FullDayMinutes
+		: TimesheetRules.PayrollMinutes(Minutes, PayrollThresholdHours);
 
-	public static TimesheetCell FromHours(IEnumerable<TimesheetEntry> hours, TimesheetEvent? timesheetEvent, bool isWorkingDay) {
+	public static TimesheetCell FromHours(IEnumerable<TimesheetEntry> hours, TimesheetEvent? timesheetEvent, bool isWorkingDay,
+		decimal? payrollThresholdHours = null) {
 		int? manual = null;
 		int? recorded = null;
 		foreach(var entry in hours) {
@@ -20,23 +25,23 @@ public record TimesheetCell(int? ManualMinutes, int? RecordedMinutes, TimesheetE
 			else
 				recorded = (recorded ?? 0) + entry.Minutes;
 		}
-		return new TimesheetCell(manual, recorded, timesheetEvent, isWorkingDay);
+		return new TimesheetCell(manual, recorded, timesheetEvent, isWorkingDay, payrollThresholdHours);
 	}
 
-	public string Text {
-		get {
-			var time = Minutes is int minutes ? TimesheetRules.FormatMinutes(minutes) : null;
-			if(Event == null)
-				return time ?? (IsWorkingDay ? "" : "В");
+	public string GetText(bool showPayrollHours) {
+		var value = showPayrollHours ? PayrollMinutes : Minutes;
+		var time = value is int minutes ? TimesheetRules.FormatMinutes(minutes) : null;
+		if(Event == null)
+			return time ?? (IsWorkingDay ? "" : "В");
 
-			var code = Event.Kind.GetEnumShortTitle();
-			return time == null ? code : $"{code}\n{time}";
-		}
+		var code = Event.Kind.GetEnumShortTitle();
+		return time == null ? code : $"{code}\n{time}";
 	}
 }
 
 public record TimesheetRow(int EmployeeId, string Name, bool IsArchived, int UsedDaysOff, IReadOnlyList<TimesheetCell> Cells) {
 	public string Total => TimesheetRules.FormatMinutes(Cells.Sum(cell => cell.Minutes ?? 0));
+	public string PayrollTotal => TimesheetRules.FormatMinutes(Cells.Sum(cell => cell.PayrollMinutes ?? 0));
 }
 
 public record Timesheet(IReadOnlyList<TimesheetDate> Dates, IReadOnlyList<TimesheetRow> Rows) {
@@ -75,10 +80,11 @@ public record Timesheet(IReadOnlyList<TimesheetDate> Dates, IReadOnlyList<Timesh
 			if(employee.IsArchived && employeeHours.Count == 0 && monthEvents.Length == 0)
 				continue;
 
+			var payrollThreshold = employee.UsesDailyNorm ? employee.DailyNormHours : null;
 			var cells = dates.Select(day => TimesheetCell.FromHours(
 				employeeHours[day.Date],
 				monthEvents.FirstOrDefault(e => e.StartDate <= day.Date && e.EndDate >= day.Date),
-				day.IsWorkingDay)).ToArray();
+				day.IsWorkingDay, payrollThreshold)).ToArray();
 			rows.Add(new TimesheetRow(employee.Id, employee.Title, employee.IsArchived,
 				TimesheetRules.UsedDaysOff(employeeEvents, from.Year, calendar), cells));
 		}

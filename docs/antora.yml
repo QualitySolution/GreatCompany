@@ -4,6 +4,9 @@ version: ~
 start_page: introduction.adoc
 nav:
 - modules/ROOT/nav.adoc
+asciidoc:
+  attributes:
+    experimental: ''
 ext:
   collector:
     scan:

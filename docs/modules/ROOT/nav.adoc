@@ -1,6 +1,10 @@
 .Руководство пользователя
-* xref:introduction.adoc[Введение]
+* xref:introduction.adoc[Введение]  
+* xref:cash-flow.adoc[Денежные потоки]
 * xref:employees.adoc[Сотрудники]
 * xref:timesheet.adoc[Табель рабочего времени]
 * xref:worklogs.adoc[Система учёта времени]
-* xref:projects.adoc[Проекты]
+* xref:analytics.adoc[Аналитика]
+* xref:templates.adoc[Шаблоны]
+* xref:reference.adoc[Справочники]
+** xref:projects.adoc[Проекты]

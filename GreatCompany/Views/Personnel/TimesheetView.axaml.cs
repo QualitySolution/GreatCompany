@@ -8,7 +8,6 @@ using Avalonia.Media;
 using GreatCompany.Data.Models.Personnel;
 using GreatCompany.Data.Personnel;
 using GreatCompany.ViewModels.Personnel;
-using QS.Project.Converters;
 using QS.Utilities.Enums;
 
 namespace GreatCompany.Views.Personnel;
@@ -103,7 +102,7 @@ public partial class TimesheetView : UserControl {
 		var border = new Border {
 			Background = cell.Event != null
 				? cell.Minutes > 0 ? Conflict : Absence
-				: cell.IsWorkingDay ? null : Nonworking,
+				: cell.IsWorkingDay ? Brushes.Transparent : Nonworking,
 			Child = new TextBlock {
 				Text = cell.GetText(showPayrollHours),
 				FontSize = 12,
@@ -112,15 +111,19 @@ public partial class TimesheetView : UserControl {
 				TextAlignment = TextAlignment.Center
 			}
 		};
-		string? source = cell.ManualMinutes.HasValue ? "Ручные часы" : cell.RecordedMinutes.HasValue ? "Часы из Worklogs" : null;
-		if(cell.Event != null) {
-			var name = EnumTitleConverter.Instance.Convert(cell.Event.Kind, typeof(string), null, Russian);
-			ToolTip.SetTip(border, cell.Minutes > 0 ? $"{name}. {source}. Проверьте день." : name);
-		} else if(source != null) {
-			ToolTip.SetTip(border, source);
-		} else if(!cell.IsWorkingDay) {
-			ToolTip.SetTip(border, CalendarDayType.DayOff.GetEnumTitle());
-		}
+		var details = new List<string>();
+		if(cell.Event != null)
+			details.Add(cell.Event.Kind.GetEnumTitle());
+		if(cell.ManualMinutes is int manual)
+			details.Add($"Ручной итог — {TimesheetRules.FormatMinutes(manual)}");
+		foreach(var (project, minutes) in cell.ProjectHours)
+			details.Add($"{project ?? "Без проекта"} — {TimesheetRules.FormatMinutes(minutes)}");
+		if(cell.Event != null && cell.Minutes > 0)
+			details.Add("На этот день записаны часы. Проверьте день.");
+		if(details.Count == 0 && !cell.IsWorkingDay)
+			details.Add(CalendarDayType.DayOff.GetEnumTitle());
+		if(details.Count > 0)
+			ToolTip.SetTip(border, new TextBlock { Text = string.Join('\n', details), TextWrapping = TextWrapping.Wrap, MaxWidth = 420 });
 		return border;
 	}
 }

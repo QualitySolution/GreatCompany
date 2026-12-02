@@ -1,5 +1,6 @@
 using GreatCompany.Data.Models.Personnel;
 using NHibernate;
+using NHibernate.Linq;
 using QS.Utilities.Enums;
 
 namespace GreatCompany.Data.Personnel;
@@ -10,6 +11,8 @@ public record TimesheetDate(DateTime Date, CalendarDayType? DayType) {
 
 public record TimesheetCell(int? ManualMinutes, int? RecordedMinutes, TimesheetEvent? Event, bool IsWorkingDay,
 	decimal? PayrollThresholdHours = null) {
+	public IReadOnlyList<(string? ProjectName, int Minutes)> ProjectHours { get; init; } = [];
+
 	public int? Minutes => ManualMinutes ?? RecordedMinutes;
 	public int? PayrollMinutes => Event?.Kind == TimesheetEventKind.DayOff && IsWorkingDay
 		? TimesheetRules.FullDayMinutes
@@ -18,14 +21,20 @@ public record TimesheetCell(int? ManualMinutes, int? RecordedMinutes, TimesheetE
 	public static TimesheetCell FromHours(IEnumerable<TimesheetEntry> hours, TimesheetEvent? timesheetEvent, bool isWorkingDay,
 		decimal? payrollThresholdHours = null) {
 		int? manual = null;
-		int? recorded = null;
+		var projectMinutes = new Dictionary<(int? Id, string? Name), int>();
 		foreach(var entry in hours) {
-			if(entry.IsManualOverride)
+			if(entry.IsManualOverride) {
 				manual = entry.Minutes;
-			else
-				recorded = (recorded ?? 0) + entry.Minutes;
+			} else {
+				var project = (entry.Project?.Id, entry.Project?.Name);
+				projectMinutes[project] = projectMinutes.GetValueOrDefault(project) + entry.Minutes;
+			}
 		}
-		return new TimesheetCell(manual, recorded, timesheetEvent, isWorkingDay, payrollThresholdHours);
+		int? recorded = projectMinutes.Count == 0 ? null : projectMinutes.Values.Sum();
+		return new TimesheetCell(manual, recorded, timesheetEvent, isWorkingDay, payrollThresholdHours) {
+			ProjectHours = projectMinutes.OrderBy(p => p.Key.Name == null).ThenBy(p => p.Key.Name)
+				.Select(p => (p.Key.Name, p.Value)).ToArray()
+		};
 	}
 
 	public string GetText(bool showPayrollHours) {
@@ -65,6 +74,7 @@ public record Timesheet(IReadOnlyList<TimesheetDate> Dates, IReadOnlyList<Timesh
 		var employeeIds = employees.Select(e => e.Id).ToArray();
 		var hours = session.Query<TimesheetEntry>()
 			.Where(d => d.Date >= from && d.Date < to && employeeIds.Contains(d.Employee.Id))
+			.Fetch(d => d.Project)
 			.ToList().ToLookup(d => d.Employee.Id);
 		var events = session.Query<TimesheetEvent>()
 			.Where(e => employeeIds.Contains(e.Employee.Id)

@@ -48,8 +48,10 @@ public class TimesheetRulesTest {
 	[TestCase(0, 0, Description = "Явный ручной ноль имеет приоритет над часами из Worklogs.")]
 	[TestCase(null, 450, Description = "Без ручной правки табель показывает сумму Worklogs по всем проектам и без проекта.")]
 	public void SelectsTimesheetHours(int? manualMinutes, int expectedMinutes) {
+		var project = new Project { Id = 1, Name = "Поддержка" };
 		var hours = new List<TimesheetEntry> {
-			new() { Source = TimesheetTimeSource.Worklogs, Project = new Project(), Minutes = 300 },
+			new() { Source = TimesheetTimeSource.Worklogs, Project = project, Minutes = 240 },
+			new() { Source = TimesheetTimeSource.Worklogs, Project = project, Minutes = 60 },
 			new() { Source = TimesheetTimeSource.Worklogs, Minutes = 150 }
 		};
 		if(manualMinutes.HasValue)
@@ -59,6 +61,7 @@ public class TimesheetRulesTest {
 
 		Assert.That(cell.RecordedMinutes, Is.EqualTo(450));
 		Assert.That(cell.Minutes, Is.EqualTo(expectedMinutes));
+		Assert.That(cell.ProjectHours, Is.EqualTo(new (string, int)[] { ("Поддержка", 300), (null, 150) }));
 	}
 
 	[Test(Description = "Импорт различает праздник, перенесённый выходной, рабочую субботу и сокращённый день.")]

@@ -12,13 +12,9 @@ namespace GreatCompany.Integrations.Personnel;
 
 public sealed class WorklogsImport(ParametersService parameters, IUnitOfWorkFactory uowFactory) {
 	public async Task<(string? Error, int UnlinkedUsers)> Import(DateTime month, int? employeeId) {
-		parameters.ReloadParameters();
-		var token = parameters.All.GetValueOrDefault("WorklogsApiToken");
-		if(string.IsNullOrWhiteSpace(token))
-			return ("Укажите токен в параметре базы WorklogsApiToken.", 0);
-		if(!Uri.TryCreate(parameters.All.GetValueOrDefault("WorklogsApiUrl"), UriKind.Absolute, out var address)
-			|| address.Scheme != Uri.UriSchemeHttps)
-			return ("Укажите HTTPS-адрес в параметре базы WorklogsApiUrl.", 0);
+		var (address, token, error) = ReadConnection();
+		if(error != null)
+			return (error, 0);
 
 		var request = new GetWorklogsRequest { Month = month.ToString("yyyy-MM", CultureInfo.InvariantCulture) };
 		if(employeeId is int id) {
@@ -29,17 +25,56 @@ public sealed class WorklogsImport(ParametersService parameters, IUnitOfWorkFact
 			request.UserIds.Add(userId.Value);
 		}
 
-		using var channel = GrpcChannel.ForAddress(address, new GrpcChannelOptions {
-			HttpHandler = new HttpClientHandler(), DisposeHttpClient = true
-		});
+		using var channel = OpenChannel(address!);
 		using var call = new Worklogs.WorklogsClient(channel).GetWorklogsAsync(request,
-			new Metadata { { "authorization", $"Bearer {token.Trim()}" } }, deadline: DateTime.UtcNow.AddSeconds(30));
+			Authorization(token!), deadline: DateTime.UtcNow.AddSeconds(30));
 		var response = await call.ResponseAsync;
 		if(response.Month != request.Month || (request.UserIds.Count > 0 && (response.Users.Count != 1 || response.Users[0].Id != request.UserIds[0])))
 			return ("Worklogs вернул ответ за другой месяц или для другого сотрудника.", 0);
 
 		return ReplaceMonth(month, employeeId, response);
 	}
+
+	public async Task<IReadOnlyList<(string Description, decimal Amount)>> GetAccruals(
+		DateTime month, uint userId, CancellationToken cancellationToken) {
+		var (address, token, error) = ReadConnection();
+		if(error != null)
+			throw new InvalidOperationException(error);
+
+		var request = new GetAccrualsRequest {
+			Month = month.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+			UserIds = { userId }
+		};
+		using var channel = OpenChannel(address!);
+		using var call = new Accruals.AccrualsClient(channel).GetAccrualsAsync(request, Authorization(token!),
+			deadline: DateTime.UtcNow.AddSeconds(30), cancellationToken: cancellationToken);
+		var response = await call.ResponseAsync;
+		if(response.Users.Count != 1 || response.Users[0].Id != userId)
+			throw new InvalidDataException("Worklogs вернул начисления для другого сотрудника.");
+
+		return response.Users[0].Entries.Select(entry => {
+			if(string.IsNullOrWhiteSpace(entry.Description) || entry.Description.Length > PayrollAccrualLine.DescriptionMaxLength)
+				throw new InvalidDataException("Worklogs вернул некорректное описание начисления.");
+			return (entry.Description, entry.AmountMinor / 100m);
+		}).ToArray();
+	}
+
+	(Uri? Address, string? Token, string? Error) ReadConnection() {
+		parameters.ReloadParameters();
+		var token = parameters.All.GetValueOrDefault("WorklogsApiToken");
+		if(string.IsNullOrWhiteSpace(token))
+			return (null, null, "Укажите токен в параметре базы WorklogsApiToken.");
+		if(!Uri.TryCreate(parameters.All.GetValueOrDefault("WorklogsApiUrl"), UriKind.Absolute, out var address)
+			|| address.Scheme != Uri.UriSchemeHttps)
+			return (null, null, "Укажите HTTPS-адрес в параметре базы WorklogsApiUrl.");
+		return (address, token.Trim(), null);
+	}
+
+	static GrpcChannel OpenChannel(Uri address) => GrpcChannel.ForAddress(address, new GrpcChannelOptions {
+		HttpHandler = new HttpClientHandler(), DisposeHttpClient = true, ThrowOperationCanceledOnCancellation = true
+	});
+
+	static Metadata Authorization(string token) => new() { { "authorization", $"Bearer {token}" } };
 
 	(string? Error, int UnlinkedUsers) ReplaceMonth(DateTime month, int? employeeId, GetWorklogsResponse response) {
 		var end = month.AddMonths(1);

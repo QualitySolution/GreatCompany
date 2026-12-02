@@ -121,7 +121,7 @@ CREATE TABLE `payroll_accrual_lines` (
   `payroll_accrual_id` int(10) unsigned NOT NULL,
   `description` varchar(120) NOT NULL,
   `amount` decimal(19,2) NOT NULL,
-  `kind` enum('Hourly','WorklogsBonusesAndPenalties','WorklogsSupplements','FixedSalary','Manual') NOT NULL,
+  `kind` enum('Hourly','Worklogs','FixedSalary','Manual') NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_payroll_accrual_lines_accrual` (`payroll_accrual_id`),
   CONSTRAINT `fk_payroll_accrual_lines_accrual` FOREIGN KEY (`payroll_accrual_id`) REFERENCES `payroll_accruals` (`id`)

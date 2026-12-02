@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Reactive.Linq;
 using System.Windows.Input;
 using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using GreatCompany.Data.Personnel;
+using GreatCompany.Integrations.Personnel;
 using QS.Dialog;
 using QS.DomainModel.NotifyChange;
 using QS.DomainModel.UoW;
@@ -15,10 +17,13 @@ namespace GreatCompany.ViewModels.Personnel;
 
 public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	readonly IUnitOfWorkFactory uowFactory;
+	readonly WorklogsImport worklogs;
+	bool loadWorklogsOnOpen;
 
 	public PayrollAccrualViewModel(IEntityUoWBuilder uowBuilder, CardDependencies deps, IUnitOfWorkFactory uowFactory,
-		Timesheet? timesheet = null, int employeeId = 0) : base(uowBuilder, deps) {
+		WorklogsImport worklogs, Timesheet? timesheet = null, int employeeId = 0) : base(uowBuilder, deps) {
 		this.uowFactory = uowFactory;
+		this.worklogs = worklogs;
 		if(timesheet != null) {
 			Entity.Employee = UoW.GetById<Employee>(employeeId);
 			Entity.Month = timesheet.Dates[0].Date;
@@ -38,6 +43,11 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		var refreshHours = ReactiveCommand.Create(RefreshHours);
 		refreshHours.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
 		RefreshHoursCommand = refreshHours;
+		var refreshAccruals = ReactiveCommand.CreateFromTask(RefreshWorklogsAccruals,
+			this.WhenAnyValue(x => x.IsBusy).Select(busy => !busy && HasWorklogsUser));
+		refreshAccruals.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		RefreshWorklogsAccrualsCommand = refreshAccruals;
+		loadWorklogsOnOpen = uowBuilder.IsNewEntity && HasWorklogsUser;
 		LoadPayments();
 		deps.ChangeWatcher.BatchSubscribeOnEntity<ActualExpense>(OnExpensesChanged);
 
@@ -51,10 +61,50 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public ICommand AddLineCommand { get; }
 	public ICommand RemoveLineCommand { get; }
 	public ICommand RefreshHoursCommand { get; }
+	public ICommand RefreshWorklogsAccrualsCommand { get; }
+	public bool HasWorklogsUser => Entity.Employee.TimeTrackingUserId is > 0;
 	public IReadOnlyList<ActualExpense> Payments { get; private set; } = [];
 	public decimal Gross => Entity.Gross;
 	public decimal Paid => Payments.Sum(expense => expense.Cost ?? 0);
 	public decimal Remaining => Gross - Paid;
+
+	public void LoadWorklogsOnOpen() {
+		if(loadWorklogsOnOpen && RefreshWorklogsAccrualsCommand.CanExecute(null)) {
+			loadWorklogsOnOpen = false;
+			RefreshWorklogsAccrualsCommand.Execute(null);
+		}
+	}
+
+	async Task RefreshWorklogsAccruals() {
+		using var operation = BeginBusyOperation("Загрузка начислений из Worklogs…", canCancel: true);
+		var token = operation.CancellationToken;
+		IReadOnlyList<(string Description, decimal Amount)> entries;
+		try {
+			entries = await worklogs.GetAccruals(Entity.Month, Entity.Employee.TimeTrackingUserId!.Value, token);
+		} catch(OperationCanceledException) when(token.IsCancellationRequested) {
+			return;
+		}
+		if(token.IsCancellationRequested)
+			return;
+
+		var previous = Lines.Where(line => line.Kind == PayrollAccrualLineKind.Worklogs).ToArray();
+		if(previous.Select(line => (line.Description, line.Amount)).SequenceEqual(entries))
+			return;
+
+		foreach(var line in previous)
+			DetachLine(line);
+		foreach(var (description, amount) in entries) {
+			AttachLine(new PayrollAccrualLine {
+				PayrollAccrual = Entity, Kind = PayrollAccrualLineKind.Worklogs, Description = description, Amount = amount
+			});
+		}
+		RefreshTotals();
+	}
+
+	public override void Dispose() {
+		RequestCancelBusyOperation();
+		base.Dispose();
+	}
 
 	void RefreshHours() {
 		using var uow = uowFactory.Create();
@@ -72,8 +122,9 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		Entity.PayrollMinutes = row?.Cells.Sum(c => c.PayrollMinutes ?? 0) ?? 0;
 	}
 
-	void AddLine() {
-		var line = new PayrollAccrualLine { PayrollAccrual = Entity, Kind = PayrollAccrualLineKind.Manual };
+	void AddLine() => AttachLine(new PayrollAccrualLine { PayrollAccrual = Entity, Kind = PayrollAccrualLineKind.Manual });
+
+	void AttachLine(PayrollAccrualLine line) {
 		line.PropertyChanged += LineChanged;
 		Entity.Lines.Add(line);
 		Lines.Add(line);
@@ -81,13 +132,17 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	}
 
 	void RemoveLine(PayrollAccrualLine line) {
-		if(!line.IsManual)
-			return;
+		if(line.IsManual) {
+			DetachLine(line);
+			RefreshTotals();
+		}
+	}
+
+	void DetachLine(PayrollAccrualLine line) {
 		line.PropertyChanged -= LineChanged;
 		Entity.Lines.Remove(line);
 		Lines.Remove(line);
 		HasChanges = true;
-		RefreshTotals();
 	}
 
 	void LineChanged(object? sender, PropertyChangedEventArgs e) {

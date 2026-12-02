@@ -40,6 +40,7 @@
 
   <ItemGroup>
     <Protobuf Include="Integrations/Personnel/worklogs.proto" GrpcServices="Client" />
+    <Protobuf Include="Integrations/Personnel/accruals.proto" GrpcServices="Client" />
   </ItemGroup>
 
   <ItemGroup>

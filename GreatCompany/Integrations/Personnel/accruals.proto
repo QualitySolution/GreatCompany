@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package qs.worklogs;
+
+option csharp_namespace = "QS.Worklogs";
+
+service Accruals {
+  rpc GetAccruals(GetAccrualsRequest) returns (GetAccrualsResponse);
+}
+
+message GetAccrualsRequest {
+  string month = 1; // YYYY-MM
+  repeated uint32 user_ids = 2; // Пустой список — все пользователи с начислениями за месяц.
+}
+
+message GetAccrualsResponse {
+  repeated UserAccruals users = 1;
+}
+
+message UserAccruals {
+  uint32 id = 1;
+  string name = 2;
+  repeated Accrual entries = 3;
+}
+
+message Accrual {
+  string description = 1;
+  sint64 amount_minor = 2; // Сумма в копейках, отрицательное значение уменьшает начисление.
+}

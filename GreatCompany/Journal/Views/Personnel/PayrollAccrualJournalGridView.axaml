@@ -1,0 +1,16 @@
+<UserControl x:Class="GreatCompany.Journal.Views.Personnel.PayrollAccrualJournalGridView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:journal="clr-namespace:GreatCompany.Journal.ViewModels.Personnel"
+             x:DataType="journal:PayrollAccrualJournalNode">
+    <DataGrid x:Name="dataGrid" IsReadOnly="True" AutoGenerateColumns="False"
+              GridLinesVisibility="All" CanUserResizeColumns="True" CanUserSortColumns="False">
+        <DataGrid.Columns>
+            <DataGridTextColumn Header="Месяц" Binding="{Binding Month, StringFormat='{}{0:MM.yyyy}'}" Width="110" />
+            <DataGridTextColumn Header="Сотрудник" Binding="{Binding Name}" Width="2*" MinWidth="160" />
+            <DataGridTextColumn Header="Часы табеля" Binding="{Binding Hours, StringFormat='{}{0:0.##}'}" Width="130" />
+            <DataGridTextColumn Header="Всего начислено" Binding="{Binding Gross, StringFormat='{}{0:N2}'}" Width="160" />
+            <DataGridTextColumn Header="Осталось выплатить" Binding="{Binding Remaining, StringFormat='{}{0:N2}'}" Width="170" />
+        </DataGrid.Columns>
+    </DataGrid>
+</UserControl>

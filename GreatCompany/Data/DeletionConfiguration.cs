@@ -64,7 +64,12 @@ public static class DeletionConfiguration {
 		configuration.AddHibernateDeleteInfo<ActualTransfer>();
 		configuration.AddHibernateDeleteInfo<Employee>()
 			.AddDeleteDependence<TimesheetEntry>(x => x.Employee)
-			.AddDeleteDependence<TimesheetEvent>(x => x.Employee);
+			.AddDeleteDependence<TimesheetEvent>(x => x.Employee)
+			.AddDeleteDependence<PayrollAccrual>(x => x.Employee);
+		configuration.AddHibernateDeleteInfo<PayrollAccrual>()
+			.AddDeleteDependence<PayrollAccrualLine>(x => x.PayrollAccrual)
+			.AddClearDependence<ActualExpense>(x => x.PayrollAccrual);
+		configuration.AddHibernateDeleteInfo<PayrollAccrualLine>();
 		configuration.AddHibernateDeleteInfo<TimesheetEntry>();
 		configuration.AddHibernateDeleteInfo<TimesheetEvent>();
 		// созданные по шаблону планы остаются, теряют только ссылку на него

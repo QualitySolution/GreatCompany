@@ -49,6 +49,7 @@ public record TimesheetCell(int? ManualMinutes, int? RecordedMinutes, TimesheetE
 }
 
 public record TimesheetRow(int EmployeeId, string Name, bool IsArchived, int UsedDaysOff, IReadOnlyList<TimesheetCell> Cells) {
+	public bool HasPayrollAccrual { get; init; }
 	public string Total => TimesheetRules.FormatMinutes(Cells.Sum(cell => cell.Minutes ?? 0));
 	public string PayrollTotal => TimesheetRules.FormatMinutes(Cells.Sum(cell => cell.PayrollMinutes ?? 0));
 }
@@ -72,6 +73,9 @@ public record Timesheet(IReadOnlyList<TimesheetDate> Dates, IReadOnlyList<Timesh
 			return new Timesheet(dates, []);
 
 		var employeeIds = employees.Select(e => e.Id).ToArray();
+		var accruedEmployees = session.Query<PayrollAccrual>()
+			.Where(a => a.Month == from && employeeIds.Contains(a.Employee.Id))
+			.Select(a => a.Employee.Id).ToHashSet();
 		var hours = session.Query<TimesheetEntry>()
 			.Where(d => d.Date >= from && d.Date < to && employeeIds.Contains(d.Employee.Id))
 			.Fetch(d => d.Project)
@@ -96,7 +100,9 @@ public record Timesheet(IReadOnlyList<TimesheetDate> Dates, IReadOnlyList<Timesh
 				monthEvents.FirstOrDefault(e => e.StartDate <= day.Date && e.EndDate >= day.Date),
 				day.IsWorkingDay, payrollThreshold)).ToArray();
 			rows.Add(new TimesheetRow(employee.Id, employee.Title, employee.IsArchived,
-				TimesheetRules.UsedDaysOff(employeeEvents, from.Year, calendar), cells));
+				TimesheetRules.UsedDaysOff(employeeEvents, from.Year, calendar), cells) {
+				HasPayrollAccrual = accruedEmployees.Contains(employee.Id)
+			});
 		}
 
 		return new Timesheet(dates, rows);

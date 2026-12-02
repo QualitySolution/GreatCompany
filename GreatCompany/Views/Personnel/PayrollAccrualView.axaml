@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GreatCompany.ViewModels.Personnel"
+             xmlns:models="clr-namespace:GreatCompany.Data.Models.Personnel"
+             xmlns:expenses="clr-namespace:GreatCompany.Data.Models"
+             xmlns:views="clr-namespace:GreatCompany.Views"
+             xmlns:converters="clr-namespace:QS.Project.Converters;assembly=QS.Project.Avalonia"
+             x:Class="GreatCompany.Views.Personnel.PayrollAccrualView"
+             x:DataType="vm:PayrollAccrualViewModel"
+             Background="{DynamicResource QsBrushCanvas}">
+    <DockPanel Margin="16">
+        <views:CardButtons DockPanel.Dock="Top" Margin="0,0,0,12" Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
+        <ScrollViewer>
+            <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Stretch">
+                <TextBlock Text="{Binding Entity.Title}" FontWeight="SemiBold" />
+                <WrapPanel ItemSpacing="16">
+                    <TextBlock Text="{Binding Entity.Salary, StringFormat='Оклад {0:N2}', TargetNullValue='Оклад не задан'}" />
+                    <TextBlock Text="{Binding Entity.NormHours, StringFormat='Норма {0:0.##} ч'}" />
+                    <TextBlock Text="{Binding Entity.Hours, StringFormat='Часы табеля {0:0.##} ч'}" />
+                </WrapPanel>
+                <TextBlock Text="{Binding CalculationNotice}" TextWrapping="Wrap"
+                           IsVisible="{Binding CalculationNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Начисления" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Добавить начисление" Command="{Binding AddLineCommand}" />
+                </Grid>
+                <DataGrid ItemsSource="{Binding Lines}" IsReadOnly="True" MaxHeight="270"
+                          AutoGenerateColumns="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Тип" Width="220" x:DataType="models:PayrollAccrualLine"
+                                            Binding="{Binding Kind, Converter={x:Static converters:EnumTitleConverter.Instance}}" />
+                        <DataGridTemplateColumn Header="Назначение" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="models:PayrollAccrualLine">
+                                    <TextBox Margin="4" Text="{Binding Description, Mode=TwoWay}" IsReadOnly="{Binding !IsManual}"
+                                             MaxLength="{x:Static models:PayrollAccrualLine.DescriptionMaxLength}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Сумма" Width="170">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="models:PayrollAccrualLine">
+                                    <NumericUpDown Margin="4" Value="{Binding Amount, Mode=TwoWay}" IsReadOnly="{Binding !IsManual}"
+                                                   ShowButtonSpinner="False" AllowSpin="False" FormatString="0.00"
+                                                   Minimum="-99999999999999999.99" Maximum="99999999999999999.99" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Width="46">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate x:DataType="models:PayrollAccrualLine">
+                                    <Button Content="×" IsVisible="{Binding IsManual}" Margin="4"
+                                            AutomationProperties.Name="Удалить строку начисления"
+                                            Command="{Binding $parent[DataGrid].((vm:PayrollAccrualViewModel)DataContext).RemoveLineCommand}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="{Binding Gross, StringFormat='Всего начислено {0:N2}'}" HorizontalAlignment="Right" />
+
+                <TextBlock Text="Выплаты" FontWeight="SemiBold" />
+                <TextBlock Text="Выплаты появятся здесь после привязки фактического расхода к начислению."
+                           TextWrapping="Wrap" IsVisible="{Binding !Payments.Count}" />
+                <DataGrid ItemsSource="{Binding Payments}" IsReadOnly="True" MaxHeight="270"
+                          AutoGenerateColumns="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Дата" Width="110" x:DataType="expenses:ActualExpense"
+                                            Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" />
+                        <DataGridTextColumn Header="Назначение" Width="*" x:DataType="expenses:ActualExpense"
+                                            Binding="{Binding Purpose}" />
+                        <DataGridTextColumn Header="Сумма" Width="170" x:DataType="expenses:ActualExpense"
+                                            Binding="{Binding Cost, StringFormat='{}{0:N2}'}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="{Binding Paid, StringFormat='Всего выплачено {0:N2}'}" HorizontalAlignment="Right" />
+                <TextBlock Text="{Binding Remaining, StringFormat='Осталось выплатить {0:N2}'}"
+                           FontWeight="SemiBold" HorizontalAlignment="Right" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
@@ -72,10 +74,10 @@ public partial class TimesheetView : UserControl {
 		grid.ItemsSource = null;
 		dates = columns;
 		grid.Columns.Clear();
-		grid.Columns.Add(new DataGridTextColumn {
+		grid.Columns.Add(new DataGridTemplateColumn {
 			Header = "Сотрудник",
-			Binding = new Binding(nameof(TimesheetRow.Name)),
-			Width = new DataGridLength(142)
+			Width = new DataGridLength(160),
+			CellTemplate = new FuncDataTemplate<TimesheetRow>((row, _) => row == null ? null : CreateEmployeeCell(row))
 		});
 		for(var i = 0; i < dates.Count; i++) {
 			var index = i;
@@ -96,6 +98,33 @@ public partial class TimesheetView : UserControl {
 			Width = new DataGridLength(1.6, DataGridLengthUnitType.Star),
 			MinWidth = 60
 		});
+	}
+
+	Control CreateEmployeeCell(TimesheetRow row) {
+		var button = new Button {
+			Content = "₽",
+			Command = viewModel?.OpenPayrollAccrualCommand,
+			CommandParameter = row.EmployeeId,
+			Padding = new Thickness(7, 2),
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		if(row.HasPayrollAccrual)
+			button.Classes.Add("primary");
+		var action = row.HasPayrollAccrual ? "Открыть начисление зарплаты" : "Создать начисление зарплаты";
+		AutomationProperties.SetName(button, $"{action} — {row.Name}");
+		ToolTip.SetTip(button, action);
+		var name = new TextBlock {
+			Text = row.Name,
+			TextTrimming = TextTrimming.CharacterEllipsis,
+			VerticalAlignment = VerticalAlignment.Center
+		};
+		Grid.SetColumn(button, 1);
+		return new Grid {
+			Margin = new Thickness(8, 0, 4, 0),
+			ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+			ColumnSpacing = 4,
+			Children = { name, button }
+		};
 	}
 
 	static Control CreateCell(TimesheetCell cell, bool showPayrollHours) {

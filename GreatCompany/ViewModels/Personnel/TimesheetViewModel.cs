@@ -1,3 +1,4 @@
+using System.Reactive.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using GreatCompany.Data.Analytics;
@@ -10,6 +11,7 @@ using NHibernate;
 using QS.Dialog;
 using QS.DomainModel.UoW;
 using QS.Navigation;
+using QS.Project.Domain;
 using QS.ViewModels.Dialog;
 using ReactiveUI;
 
@@ -46,6 +48,9 @@ public class TimesheetViewModel : DialogViewModelBase {
 		DeleteEventCommand = ReactiveCommand.Create(DeleteEvent);
 		RefreshCommand = ReactiveCommand.Create(Refresh);
 		OpenCalendarCommand = ReactiveCommand.Create(OpenCalendar);
+		var openPayroll = ReactiveCommand.Create<int>(OpenPayrollAccrual, this.WhenAnyValue(x => x.IsBusy).Select(busy => !busy));
+		openPayroll.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		OpenPayrollAccrualCommand = openPayroll;
 		var loadWorklogs = ReactiveCommand.CreateFromTask(() => LoadWorklogs(null));
 		loadWorklogs.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
 		LoadWorklogsCommand = loadWorklogs;
@@ -97,6 +102,7 @@ public class TimesheetViewModel : DialogViewModelBase {
 	public ICommand DeleteEventCommand { get; }
 	public ICommand RefreshCommand { get; }
 	public ICommand OpenCalendarCommand { get; }
+	public ICommand OpenPayrollAccrualCommand { get; }
 	public ICommand LoadWorklogsCommand { get; }
 	public ICommand LoadEmployeeWorklogsCommand { get; }
 
@@ -189,6 +195,26 @@ public class TimesheetViewModel : DialogViewModelBase {
 			if(args.CloseSource == CloseSource.Save)
 				Refresh();
 		};
+	}
+
+	void OpenPayrollAccrual(int employeeId) {
+		var month = Table.Dates[0].Date;
+		using var uow = uowFactory.Create();
+		var id = uow.Session.Query<PayrollAccrual>().Where(a => a.Employee.Id == employeeId && a.Month == month)
+			.Select(a => a.Id).SingleOrDefault();
+		if(id != 0) {
+			NavigationManager.OpenViewModel<PayrollAccrualViewModel, IEntityUoWBuilder>(this, EntityUoWBuilder.ForOpen(id));
+			return;
+		}
+
+		var page = NavigationManager.OpenViewModel<PayrollAccrualViewModel, IEntityUoWBuilder, Timesheet, int>(
+			this, EntityUoWBuilder.ForCreate(), Table, employeeId, OpenPageOptions.AsSlave);
+		if(page != null) {
+			page.PageClosed += (_, args) => {
+				if(args.CloseSource == CloseSource.Save)
+					Refresh();
+			};
+		}
 	}
 
 	async Task LoadWorklogs(int? employeeId) {

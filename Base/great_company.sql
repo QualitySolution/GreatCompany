@@ -95,6 +95,39 @@ CREATE TABLE `employees` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `payroll_accruals`
+--
+
+DROP TABLE IF EXISTS `payroll_accruals`;
+CREATE TABLE `payroll_accruals` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `employee_id` int(10) unsigned NOT NULL,
+  `month` date NOT NULL,
+  `salary` decimal(19,2) NOT NULL,
+  `norm_minutes` int(11) NOT NULL,
+  `payroll_minutes` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_payroll_accruals_employee_month` (`employee_id`,`month`),
+  CONSTRAINT `fk_payroll_accruals_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Table structure for table `payroll_accrual_lines`
+--
+
+DROP TABLE IF EXISTS `payroll_accrual_lines`;
+CREATE TABLE `payroll_accrual_lines` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `payroll_accrual_id` int(10) unsigned NOT NULL,
+  `description` varchar(120) NOT NULL,
+  `amount` decimal(19,2) NOT NULL,
+  `kind` enum('Hourly','WorklogsBonusesAndPenalties','WorklogsSupplements','FixedSalary','Manual') NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_payroll_accrual_lines_accrual` (`payroll_accrual_id`),
+  CONSTRAINT `fk_payroll_accrual_lines_accrual` FOREIGN KEY (`payroll_accrual_id`) REFERENCES `payroll_accruals` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
 -- Table structure for table `timesheet_entries`
 --
 
@@ -324,6 +357,7 @@ CREATE TABLE `actual_expenses` (
   `project_id` int(10) unsigned DEFAULT NULL COMMENT 'Проект',
   `expense_article_id` int(10) unsigned NOT NULL COMMENT 'Статья расхода',
   `planned_expense_id` int(10) unsigned DEFAULT NULL COMMENT 'Ссылка на план',
+  `payroll_accrual_id` int(10) unsigned DEFAULT NULL COMMENT 'Начисление зарплаты',
   PRIMARY KEY (`id`),
   KEY `fk_actual_expenses_account_idx` (`account_id`),
   KEY `fk_actual_expenses_division_idx` (`division_id`),
@@ -334,7 +368,9 @@ CREATE TABLE `actual_expenses` (
   CONSTRAINT `fk_actual_expenses_division` FOREIGN KEY (`division_id`) REFERENCES `divisions` (`id`),
   CONSTRAINT `fk_actual_expenses_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`),
   CONSTRAINT `fk_actual_expenses_expense_article` FOREIGN KEY (`expense_article_id`) REFERENCES `expense_articles` (`id`),
-  CONSTRAINT `fk_actual_expenses_planned_expense` FOREIGN KEY (`planned_expense_id`) REFERENCES `planned_expenses` (`id`)
+  KEY `idx_actual_expenses_payroll_accrual` (`payroll_accrual_id`),
+  CONSTRAINT `fk_actual_expenses_planned_expense` FOREIGN KEY (`planned_expense_id`) REFERENCES `planned_expenses` (`id`),
+  CONSTRAINT `fk_actual_expenses_payroll_accrual` FOREIGN KEY (`payroll_accrual_id`) REFERENCES `payroll_accruals` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Факт - расход';
 /*!40101 SET character_set_client = @saved_cs_client */;
 

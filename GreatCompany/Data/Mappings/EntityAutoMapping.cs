@@ -52,6 +52,18 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.Map(x => x.Date).CustomType("Date").CustomSqlType("date").Not.Nullable().Unique();
 			map.Map(x => x.DayType).CustomSqlType(EnumColumnType<CalendarDayType>()).Not.Nullable();
 		});
+		model.Override<PayrollAccrual>(map => {
+			map.References(x => x.Employee).Not.Nullable().UniqueKey("uq_payroll_accruals_employee_month");
+			map.Map(x => x.Month).CustomType("Date").CustomSqlType("date").Not.Nullable()
+				.UniqueKey("uq_payroll_accruals_employee_month");
+			map.Map(x => x.Salary).Not.Nullable();
+			map.HasMany(x => x.Lines).KeyColumn("payroll_accrual_id").Inverse().Cascade.AllDeleteOrphan();
+		});
+		model.Override<PayrollAccrualLine>(map => {
+			map.References(x => x.PayrollAccrual).Not.Nullable();
+			map.Map(x => x.Description).Not.Nullable();
+			map.Map(x => x.Kind).CustomSqlType(EnumColumnType<PayrollAccrualLineKind>()).Not.Nullable();
+		});
 		return model;
 	}
 

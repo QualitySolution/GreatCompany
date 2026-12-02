@@ -1,11 +1,19 @@
 /* Цвета шапки из GreatCompanyPalette.axaml */
-:root {
-  --navbar-background: #034F42;
-  --navbar-font-color: #F7FBFF;
-  --navbar_hover-background: #046653;
+@media screen {
+  .navbar {
+    background: #034F42;
+    color: #F7FBFF;
+  }
 }
 
 @media screen and (min-width: 1024px) {
+  .navbar-end .navbar-item.has-dropdown:hover .navbar-link,
+  .navbar-end .navbar-link:hover,
+  .navbar-end > a.navbar-item:hover {
+    background: #046653;
+    color: #F7FBFF;
+  }
+
   .navbar-item.is-hoverable:focus-within .navbar-dropdown {
     display: block;
   }

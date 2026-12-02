@@ -11,6 +11,7 @@ using GreatCompany.ViewModels.Analytics;
 using GreatCompany.ViewModels.Personnel;
 using QS.Navigation;
 using QS.Project.Versioning.ViewModels;
+using QS.Utilities.Processes;
 using System.ComponentModel;
 
 namespace GreatCompany;
@@ -143,6 +144,7 @@ public partial class MainWindow : FAAppWindow {
 		RegMenuItem<IncomeArticleJournalViewModel>(incomeArticlesMenuItem);
 		RegMenuItem<ExpenseArticleJournalViewModel>(expenseArticlesMenuItem);
 
+		menuItems.Add(documentationMenuItem, () => OpenHelper.OpenUrl("https://doc.great.qs-it.ru/"));
 		RegMenuItem<ChangeLogViewModel>(changeLogMenuItem);
 	}
 

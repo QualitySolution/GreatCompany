@@ -221,6 +221,11 @@
                         <fi:FluentIconSource Icon="News" />
                     </fa:FANavigationViewItem.IconSource>
                 </fa:FANavigationViewItem>
+                <fa:FANavigationViewItem x:Name="documentationMenuItem" Content="Документация" SelectsOnInvoked="False">
+                    <fa:FANavigationViewItem.IconSource>
+                        <fi:FluentIconSource Icon="BookQuestionMark" />
+                    </fa:FANavigationViewItem.IconSource>
+                </fa:FANavigationViewItem>
             </fa:FANavigationView.FooterMenuItems>
             <fa:FANavigationView.Content>
                 <views:NavigationManagerView x:Name="navigationManagerView" />

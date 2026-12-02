@@ -69,6 +69,8 @@ public partial class TimesheetView : UserControl {
 	}
 
 	void BuildColumns(IReadOnlyList<TimesheetDate> columns) {
+		// При добавлении столбца DataGrid сразу создаёт ячейки для текущих строк.
+		grid.ItemsSource = null;
 		dates = columns;
 		grid.Columns.Clear();
 		grid.Columns.Add(new DataGridTextColumn {

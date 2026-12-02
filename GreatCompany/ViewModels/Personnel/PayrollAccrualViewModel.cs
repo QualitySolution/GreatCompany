@@ -20,12 +20,10 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		Timesheet? timesheet = null, int employeeId = 0) : base(uowBuilder, deps) {
 		this.uowFactory = uowFactory;
 		if(timesheet != null) {
-			var row = timesheet.Rows.Single(r => r.EmployeeId == employeeId);
 			Entity.Employee = UoW.GetById<Employee>(employeeId);
 			Entity.Month = timesheet.Dates[0].Date;
 			Entity.Salary = Entity.Employee.Salary;
-			Entity.NormMinutes = timesheet.Dates.Count(d => d.IsWorkingDay) * TimesheetRules.FullDayMinutes;
-			Entity.PayrollMinutes = row.Cells.Sum(c => c.PayrollMinutes ?? 0);
+			ApplyTimesheetHours(timesheet);
 			Entity.Lines.Add(new PayrollAccrualLine {
 				PayrollAccrual = Entity, Kind = PayrollAccrualLineKind.Hourly,
 				Description = "По часам табеля", Amount = Entity.PayForHours ?? 0
@@ -37,23 +35,42 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 
 		AddLineCommand = ReactiveCommand.Create(AddLine);
 		RemoveLineCommand = ReactiveCommand.Create<PayrollAccrualLine>(RemoveLine);
+		var refreshHours = ReactiveCommand.Create(RefreshHours);
+		refreshHours.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		RefreshHoursCommand = refreshHours;
 		LoadPayments();
 		deps.ChangeWatcher.BatchSubscribeOnEntity<ActualExpense>(OnExpensesChanged);
 
 		Title = Entity.Title;
-		CalculationNotice = Entity.Salary == null ? "Укажите месячный оклад в карточке сотрудника и откройте начисление заново."
-			: Entity.NormMinutes == 0 ? "В выбранном месяце нет рабочих дней по календарю." : null;
 		SaveCommand.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
 	}
 
-	public string? CalculationNotice { get; }
+	public string? CalculationNotice => Entity.Salary == null ? "Укажите месячный оклад в карточке сотрудника и откройте начисление заново."
+		: Entity.NormMinutes == 0 ? "В выбранном месяце нет рабочих дней по календарю." : null;
 	public ObservableCollection<PayrollAccrualLine> Lines { get; }
 	public ICommand AddLineCommand { get; }
 	public ICommand RemoveLineCommand { get; }
+	public ICommand RefreshHoursCommand { get; }
 	public IReadOnlyList<ActualExpense> Payments { get; private set; } = [];
 	public decimal Gross => Entity.Gross;
 	public decimal Paid => Payments.Sum(expense => expense.Cost ?? 0);
 	public decimal Remaining => Gross - Paid;
+
+	void RefreshHours() {
+		using var uow = uowFactory.Create();
+		var timesheet = Timesheet.Load(uow.Session, Entity.Month, Entity.Employee.Id);
+		var hourlyLine = Entity.Lines.SingleOrDefault(line => line.Kind == PayrollAccrualLineKind.Hourly);
+		ApplyTimesheetHours(timesheet);
+		if(hourlyLine != null)
+			hourlyLine.Amount = Entity.PayForHours ?? 0;
+		OnPropertyChanged(nameof(CalculationNotice));
+	}
+
+	void ApplyTimesheetHours(Timesheet timesheet) {
+		var row = timesheet.Rows.SingleOrDefault(r => r.EmployeeId == Entity.Employee.Id);
+		Entity.NormMinutes = timesheet.Dates.Count(d => d.IsWorkingDay) * TimesheetRules.FullDayMinutes;
+		Entity.PayrollMinutes = row?.Cells.Sum(c => c.PayrollMinutes ?? 0) ?? 0;
+	}
 
 	void AddLine() {
 		var line = new PayrollAccrualLine { PayrollAccrual = Entity, Kind = PayrollAccrualLineKind.Manual };

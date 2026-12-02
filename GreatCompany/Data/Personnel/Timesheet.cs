@@ -57,7 +57,13 @@ public record TimesheetRow(int EmployeeId, string Name, bool IsArchived, int Use
 public record Timesheet(IReadOnlyList<TimesheetDate> Dates, IReadOnlyList<TimesheetRow> Rows) {
 	public static Timesheet Empty { get; } = new([], []);
 
-	public static Timesheet Load(ISession session, DateTime from, IReadOnlyCollection<int> divisions) {
+	public static Timesheet Load(ISession session, DateTime from, IReadOnlyCollection<int> divisions) =>
+		Load(session, from, session.Query<Employee>().Where(e => divisions.Contains(e.Division.Id)));
+
+	public static Timesheet Load(ISession session, DateTime from, int employeeId) =>
+		Load(session, from, session.Query<Employee>().Where(e => e.Id == employeeId));
+
+	static Timesheet Load(ISession session, DateTime from, IQueryable<Employee> employeeQuery) {
 		var to = from.AddMonths(1);
 		var startOfYear = new DateTime(from.Year, 1, 1);
 		var endOfYear = startOfYear.AddYears(1);
@@ -67,7 +73,7 @@ public record Timesheet(IReadOnlyList<TimesheetDate> Dates, IReadOnlyList<Timesh
 			.Select(date => new TimesheetDate(date, calendar.TryGetValue(date, out var type) ? type : null))
 			.ToArray();
 
-		var employees = session.Query<Employee>().Where(e => divisions.Contains(e.Division.Id))
+		var employees = employeeQuery
 			.OrderBy(e => e.LastName).ThenBy(e => e.FirstName).ThenBy(e => e.Id).ToList();
 		if(employees.Count == 0)
 			return new Timesheet(dates, []);

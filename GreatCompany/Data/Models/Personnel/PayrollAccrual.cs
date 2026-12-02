@@ -17,9 +17,11 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject {
 	public virtual decimal? Salary { get => salary; set => salary = value; }
 	int normMinutes;
 	[Display(Name = "Норма часов за месяц"), Range(1, int.MaxValue, ErrorMessage = "В выбранном месяце нет рабочих дней по календарю.")]
-	public virtual int NormMinutes { get => normMinutes; set => normMinutes = value; }
+	[PropertyChangedAlso(nameof(NormHours))]
+	public virtual int NormMinutes { get => normMinutes; set => SetField(ref normMinutes, value); }
 	int payrollMinutes;
-	public virtual int PayrollMinutes { get => payrollMinutes; set => payrollMinutes = value; }
+	[PropertyChangedAlso(nameof(Hours))]
+	public virtual int PayrollMinutes { get => payrollMinutes; set => SetField(ref payrollMinutes, value); }
 
 	public virtual IList<PayrollAccrualLine> Lines { get; protected set; } = new List<PayrollAccrualLine>();
 

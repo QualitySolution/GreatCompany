@@ -13,10 +13,16 @@
         <ScrollViewer>
             <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Stretch">
                 <TextBlock Text="{Binding Entity.Title}" FontWeight="SemiBold" />
-                <WrapPanel ItemSpacing="16">
+                <WrapPanel ItemSpacing="16" VerticalAlignment="Center">
+                    <WrapPanel.Styles>
+                        <Style Selector="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                        </Style>
+                    </WrapPanel.Styles>
                     <TextBlock Text="{Binding Entity.Salary, StringFormat='Оклад {0:N2}', TargetNullValue='Оклад не задан'}" />
                     <TextBlock Text="{Binding Entity.NormHours, StringFormat='Норма {0:0.##} ч'}" />
                     <TextBlock Text="{Binding Entity.Hours, StringFormat='Часы табеля {0:0.##} ч'}" />
+                    <Button Content="Обновить часы из табеля" Command="{Binding RefreshHoursCommand}" IsEnabled="{Binding !IsBusy}" />
                 </WrapPanel>
                 <TextBlock Text="{Binding CalculationNotice}" TextWrapping="Wrap"
                            IsVisible="{Binding CalculationNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

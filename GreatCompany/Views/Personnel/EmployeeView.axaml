@@ -40,18 +40,21 @@
                         <NumericUpDown Value="{Binding Entity.Salary}" Minimum="0" Maximum="99999999999999999.99"
                                        FormatString="0.00" />
                         <TextBlock Text="Официальный оклад до НДФЛ" TextWrapping="Wrap" />
-                        <NumericUpDown Value="{Binding Entity.OfficialSalary}" Minimum="0" Maximum="99999999999999999.99"
+                        <NumericUpDown Value="{Binding Entity.OfficialSalary, Converter={x:Static converters:EmptyDecimalToZeroConverter.Instance}}"
+                                       Minimum="0" Maximum="99999999999999999.99"
                                        FormatString="0.00" />
                         <TextBlock Text="Авансы на руки" FontWeight="SemiBold" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <StackPanel Spacing="6">
                                 <TextBlock Text="Официальный аванс" TextWrapping="Wrap" />
-                                <NumericUpDown Value="{Binding Entity.OfficialAdvance}" Minimum="0" Maximum="99999999999999999.99"
+                                <NumericUpDown Value="{Binding Entity.OfficialAdvance, Converter={x:Static converters:EmptyDecimalToZeroConverter.Instance}}"
+                                               Minimum="0" Maximum="99999999999999999.99"
                                                FormatString="0.00" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="6">
                                 <TextBlock Text="Неофициальный аванс" TextWrapping="Wrap" />
-                                <NumericUpDown Value="{Binding Entity.UnofficialAdvance}" Minimum="0" Maximum="99999999999999999.99"
+                                <NumericUpDown Value="{Binding Entity.UnofficialAdvance, Converter={x:Static converters:EmptyDecimalToZeroConverter.Instance}}"
+                                               Minimum="0" Maximum="99999999999999999.99"
                                                FormatString="0.00" />
                             </StackPanel>
                         </Grid>

@@ -5,7 +5,7 @@ using QS.Validation;
 namespace GreatCompany.Data.Models.Personnel;
 
 [Appellative(Gender = GrammaticalGender.Neuter, Nominative = "начисление зарплаты", NominativePlural = "начисления зарплаты")]
-public class PayrollAccrual : PropertyChangedBase, IDomainObject {
+public class PayrollAccrual : PropertyChangedBase, IDomainObject, IValidatableObject {
 	public virtual int Id { get; set; }
 
 	Employee employee = null!;
@@ -22,7 +22,6 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject {
 	[PropertyChangedAlso(nameof(IncomeTax), nameof(OfficialNet))]
 	public virtual decimal OfficialSalary { get => officialSalary; set => SetField(ref officialSalary, value); }
 	int normMinutes;
-	[Display(Name = "Норма часов за месяц"), Range(1, int.MaxValue, ErrorMessage = "В выбранном месяце нет рабочих дней по календарю.")]
 	[PropertyChangedAlso(nameof(NormHours))]
 	public virtual int NormMinutes { get => normMinutes; set => SetField(ref normMinutes, value); }
 	int payrollMinutes;
@@ -39,6 +38,22 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject {
 	public virtual decimal IncomeTax => CalculateIncomeTax(OfficialSalary);
 	public virtual decimal OfficialNet => OfficialSalary - IncomeTax;
 	public virtual decimal Net => Gross - IncomeTax;
+	public virtual bool MissingHourlyNorm => NormMinutes <= 0 && Lines.Any(line => line.Kind == PayrollAccrualLineKind.Hourly);
+
+	public virtual void AddBaseLine() {
+		var fixedSalary = Employee.PayrollMode == PayrollCalculationMode.FixedSalary;
+		Lines.Add(new PayrollAccrualLine {
+			PayrollAccrual = this,
+			Kind = fixedSalary ? PayrollAccrualLineKind.FixedSalary : PayrollAccrualLineKind.Hourly,
+			Description = fixedSalary ? "Месячный оклад" : "По часам табеля",
+			Amount = (fixedSalary ? Salary : PayForHours) ?? 0
+		});
+	}
+
+	public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
+		if(MissingHourlyNorm)
+			yield return new ValidationResult("В выбранном месяце нет рабочих дней по календарю.", [nameof(NormMinutes)]);
+	}
 
 	public static decimal CalculateIncomeTax(decimal officialSalary) =>
 		officialSalary - Math.Round(officialSalary * 0.87m, 2, MidpointRounding.AwayFromZero);

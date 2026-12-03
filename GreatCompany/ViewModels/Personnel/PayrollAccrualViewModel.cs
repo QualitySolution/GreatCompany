@@ -30,10 +30,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 			Entity.Salary = Entity.Employee.Salary;
 			Entity.OfficialSalary = Entity.Employee.OfficialSalary;
 			ApplyTimesheetHours(timesheet);
-			Entity.Lines.Add(new PayrollAccrualLine {
-				PayrollAccrual = Entity, Kind = PayrollAccrualLineKind.Hourly,
-				Description = "По часам табеля", Amount = Entity.PayForHours ?? 0
-			});
+			Entity.AddBaseLine();
 		}
 		Lines = new ObservableCollection<PayrollAccrualLine>(Entity.Lines.OrderBy(line => line.IsManual).ThenBy(line => line.Id));
 		foreach(var line in Lines)
@@ -61,7 +58,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	}
 
 	public string? CalculationNotice => Entity.Salary == null ? "Укажите месячный оклад в карточке сотрудника и откройте начисление заново."
-		: Entity.NormMinutes == 0 ? "В выбранном месяце нет рабочих дней по календарю." : null;
+		: Entity.MissingHourlyNorm ? "В выбранном месяце нет рабочих дней по календарю." : null;
 	public ObservableCollection<PayrollAccrualLine> Lines { get; }
 	public ICommand AddLineCommand { get; }
 	public ICommand RemoveLineCommand { get; }

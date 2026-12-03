@@ -85,7 +85,7 @@ CREATE TABLE `employees` (
   `time_tracking_user_id` int(10) unsigned DEFAULT NULL COMMENT 'ID пользователя в системе учёта трудозатрат',
   `salary` decimal(19,2) DEFAULT NULL COMMENT 'Месячный оклад',
   `official_salary` decimal(19,2) NOT NULL DEFAULT 0.00 COMMENT 'Официальный оклад до НДФЛ',
-  `time_mode` enum('Actual','DailyNorm') NOT NULL COMMENT 'Режим учёта часов',
+  `payroll_mode` enum('Actual','DailyNorm','FixedSalary') NOT NULL COMMENT 'Способ расчёта зарплаты',
   `daily_norm_hours` decimal(19,2) DEFAULT NULL COMMENT 'Дневная норма в часах',
   `is_archived` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Архивный',
   PRIMARY KEY (`id`),

@@ -32,7 +32,7 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.Map(x => x.FirstName).Not.Nullable();
 			map.References(x => x.Division).Not.Nullable();
 			map.Map(x => x.TimeTrackingUserId).UniqueKey("uq_employees_time_tracking_user_id");
-			map.Map(x => x.TimeMode).CustomSqlType(EnumColumnType<WorkingTimeMode>()).Not.Nullable();
+			map.Map(x => x.PayrollMode).CustomSqlType(EnumColumnType<PayrollCalculationMode>()).Not.Nullable();
 			map.Map(x => x.IsArchived).Not.Nullable();
 			map.Map(x => x.OfficialSalary).Not.Nullable();
 		});

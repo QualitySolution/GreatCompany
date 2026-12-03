@@ -53,14 +53,14 @@ public class Employee : PropertyChangedBase, IDomainObject, IValidatableObject {
 		ErrorMessage = "Укажите допустимую неотрицательную сумму официального оклада.")]
 	public virtual decimal OfficialSalary { get => officialSalary; set => SetField(ref officialSalary, value); }
 
-	WorkingTimeMode? timeMode;
-	[Display(Name = "Режим учёта часов")]
+	PayrollCalculationMode? payrollMode;
+	[Display(Name = "Способ расчёта зарплаты")]
 	[RequiredField]
-	[EnumDataType(typeof(WorkingTimeMode), ErrorMessage = "Выберите режим учёта часов.")]
+	[EnumDataType(typeof(PayrollCalculationMode), ErrorMessage = "Выберите способ расчёта зарплаты.")]
 	[PropertyChangedAlso(nameof(UsesDailyNorm))]
-	public virtual WorkingTimeMode? TimeMode { get => timeMode; set => SetField(ref timeMode, value); }
+	public virtual PayrollCalculationMode? PayrollMode { get => payrollMode; set => SetField(ref payrollMode, value); }
 
-	public virtual bool UsesDailyNorm => TimeMode == WorkingTimeMode.DailyNorm;
+	public virtual bool UsesDailyNorm => PayrollMode == PayrollCalculationMode.DailyNorm;
 
 	decimal? dailyNormHours;
 	[Display(Name = "Дневная норма, ч")]
@@ -81,7 +81,8 @@ public class Employee : PropertyChangedBase, IDomainObject, IValidatableObject {
 	}
 }
 
-public enum WorkingTimeMode {
+public enum PayrollCalculationMode {
 	[Display(Name = "По факту")] Actual,
-	[Display(Name = "С дневной нормой")] DailyNorm
+	[Display(Name = "С дневной нормой")] DailyNorm,
+	[Display(Name = "Фиксированная ЗП")] FixedSalary
 }

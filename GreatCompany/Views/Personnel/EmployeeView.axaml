@@ -31,11 +31,11 @@
                     <TextBlock Text="Официальный оклад до НДФЛ" />
                     <NumericUpDown Value="{Binding Entity.OfficialSalary}" Minimum="0" Maximum="99999999999999999.99"
                                    FormatString="0.00" />
-                    <TextBlock Text="Режим учёта часов" />
-                    <ComboBox ItemsSource="{Binding TimeModes}" SelectedItem="{Binding Entity.TimeMode}"
+                    <TextBlock Text="Способ расчёта зарплаты" />
+                    <ComboBox ItemsSource="{Binding PayrollModes}" SelectedItem="{Binding Entity.PayrollMode}"
                               HorizontalAlignment="Stretch">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:WorkingTimeMode">
+                            <DataTemplate x:DataType="models:PayrollCalculationMode">
                                 <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>

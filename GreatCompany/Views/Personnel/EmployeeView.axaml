@@ -10,44 +10,55 @@
              Background="{DynamicResource QsBrushCanvas}"
              x:DataType="vm:EmployeeViewModel">
     <DockPanel>
-        <views:CardButtons DockPanel.Dock="Top" Margin="8" Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
-        <ScrollViewer>
-            <Border Classes="card" Margin="8,0,8,8" Width="400" HorizontalAlignment="Left" VerticalAlignment="Top">
-                <StackPanel Spacing="10">
-                    <TextBlock Text="Фамилия" />
-                    <TextBox Text="{Binding Entity.LastName}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
-                    <TextBlock Text="Имя" />
-                    <TextBox Text="{Binding Entity.FirstName}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
-                    <TextBlock Text="Отчество" />
-                    <TextBox Text="{Binding Entity.Patronymic}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
-                    <TextBlock Text="Подразделение" />
-                    <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
-                    <TextBlock Text="ID пользователя в системе учёта трудозатрат" />
-                    <NumericUpDown Value="{Binding Entity.TimeTrackingUserId}" Minimum="0" Maximum="4294967295"
-                                   ParsingNumberStyle="None" FormatString="0" />
-                    <TextBlock Text="Месячный оклад" />
-                    <NumericUpDown Value="{Binding Entity.Salary}" Minimum="0" Maximum="99999999999999999.99"
-                                   FormatString="0.00" />
-                    <TextBlock Text="Официальный оклад до НДФЛ" />
-                    <NumericUpDown Value="{Binding Entity.OfficialSalary}" Minimum="0" Maximum="99999999999999999.99"
-                                   FormatString="0.00" />
-                    <TextBlock Text="Способ расчёта зарплаты" />
-                    <ComboBox ItemsSource="{Binding PayrollModes}" SelectedItem="{Binding Entity.PayrollMode}"
-                              HorizontalAlignment="Stretch">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:PayrollCalculationMode">
-                                <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <StackPanel IsVisible="{Binding Entity.UsesDailyNorm}" Spacing="10">
-                        <TextBlock Text="Дневная норма, ч" />
-                        <NumericUpDown Value="{Binding Entity.DailyNormHours}" Minimum="0.01" Maximum="24"
-                                       FormatString="0.##" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8">
+            <views:CardButtons Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
+            <CheckBox Grid.Column="1" Content="Архивный" IsChecked="{Binding Entity.IsArchived}"
+                      Margin="8,0,0,0" VerticalAlignment="Center" />
+        </Grid>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="8,0,8,8" VerticalAlignment="Top">
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Данные сотрудника" FontWeight="SemiBold" />
+                        <TextBlock Text="Фамилия" />
+                        <TextBox Text="{Binding Entity.LastName}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
+                        <TextBlock Text="Имя" />
+                        <TextBox Text="{Binding Entity.FirstName}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
+                        <TextBlock Text="Отчество" />
+                        <TextBox Text="{Binding Entity.Patronymic}" MaxLength="{x:Static models:Employee.NamePartMaxLength}" />
+                        <TextBlock Text="Подразделение" />
+                        <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
+                        <TextBlock Text="ID пользователя в системе учёта трудозатрат" TextWrapping="Wrap" />
+                        <NumericUpDown Value="{Binding Entity.TimeTrackingUserId}" Minimum="0" Maximum="4294967295"
+                                       ParsingNumberStyle="None" FormatString="0" />
                     </StackPanel>
-                    <CheckBox Content="Архивный" IsChecked="{Binding Entity.IsArchived}" />
-                </StackPanel>
-            </Border>
+                </Border>
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Зарплата" FontWeight="SemiBold" />
+                        <TextBlock Text="Месячный оклад" />
+                        <NumericUpDown Value="{Binding Entity.Salary}" Minimum="0" Maximum="99999999999999999.99"
+                                       FormatString="0.00" />
+                        <TextBlock Text="Официальный оклад до НДФЛ" TextWrapping="Wrap" />
+                        <NumericUpDown Value="{Binding Entity.OfficialSalary}" Minimum="0" Maximum="99999999999999999.99"
+                                       FormatString="0.00" />
+                        <TextBlock Text="Способ расчёта зарплаты" TextWrapping="Wrap" />
+                        <ComboBox ItemsSource="{Binding PayrollModes}" SelectedItem="{Binding Entity.PayrollMode}"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:PayrollCalculationMode">
+                                    <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <StackPanel IsVisible="{Binding Entity.UsesDailyNorm}" Spacing="10">
+                            <TextBlock Text="Дневная норма, ч" />
+                            <NumericUpDown Value="{Binding Entity.DailyNormHours}" Minimum="0.01" Maximum="24"
+                                           FormatString="0.##" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

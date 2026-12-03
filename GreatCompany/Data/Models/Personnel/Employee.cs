@@ -53,6 +53,16 @@ public class Employee : PropertyChangedBase, IDomainObject, IValidatableObject {
 		ErrorMessage = "Укажите допустимую неотрицательную сумму официального оклада.")]
 	public virtual decimal OfficialSalary { get => officialSalary; set => SetField(ref officialSalary, value); }
 
+	decimal officialAdvance;
+	[Display(Name = "Официальный аванс на руки")]
+	[Range(typeof(decimal), "0", "99999999999999999.99", ParseLimitsInInvariantCulture = true)]
+	public virtual decimal OfficialAdvance { get => officialAdvance; set => SetField(ref officialAdvance, value); }
+
+	decimal unofficialAdvance;
+	[Display(Name = "Неофициальный аванс на руки")]
+	[Range(typeof(decimal), "0", "99999999999999999.99", ParseLimitsInInvariantCulture = true)]
+	public virtual decimal UnofficialAdvance { get => unofficialAdvance; set => SetField(ref unofficialAdvance, value); }
+
 	PayrollCalculationMode? payrollMode;
 	[Display(Name = "Способ расчёта зарплаты")]
 	[RequiredField]

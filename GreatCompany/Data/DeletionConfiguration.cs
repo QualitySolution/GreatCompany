@@ -33,6 +33,8 @@ public static class DeletionConfiguration {
 			.AddClearDependence<PaymentTemplate>(x => x.Project);
 
 		configuration.AddHibernateDeleteInfo<Account>()
+			.AddClearDependence<Division>(x => x.OfficialPayrollAccount)
+			.AddClearDependence<Division>(x => x.UnofficialPayrollAccount)
 			.AddDeleteDependence<PlannedIncome>(x => x.Account)
 			.AddDeleteDependence<ActualIncome>(x => x.Account)
 			.AddDeleteDependence<PlannedExpense>(x => x.Account)

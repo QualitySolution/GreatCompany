@@ -6,9 +6,11 @@ using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using GreatCompany.Data.Personnel;
 using GreatCompany.Integrations.Personnel;
+using GreatCompany.ViewModels.CashFlow;
 using QS.Dialog;
 using QS.DomainModel.NotifyChange;
 using QS.DomainModel.UoW;
+using QS.Navigation;
 using QS.Project.Domain;
 using QS.Validation;
 using ReactiveUI;
@@ -45,6 +47,9 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 			this.WhenAnyValue(x => x.IsBusy).Select(busy => !busy && HasWorklogsUser));
 		refreshAccruals.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
 		RefreshWorklogsAccrualsCommand = refreshAccruals;
+		var payAdvance = ReactiveCommand.Create<PayrollPaymentKind>(PayAdvance);
+		payAdvance.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		PayAdvanceCommand = payAdvance;
 		loadWorklogsOnOpen = uowBuilder.IsNewEntity && HasWorklogsUser;
 		LoadPayments();
 		deps.ChangeWatcher.BatchSubscribeOnEntity<ActualExpense>(OnExpensesChanged);
@@ -64,6 +69,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public ICommand RemoveLineCommand { get; }
 	public ICommand RefreshHoursCommand { get; }
 	public ICommand RefreshWorklogsAccrualsCommand { get; }
+	public ICommand PayAdvanceCommand { get; }
 	public bool HasWorklogsUser => Entity.Employee.TimeTrackingUserId is > 0;
 	public IReadOnlyList<ActualExpense> Payments { get; private set; } = [];
 	public decimal Gross => Entity.Gross;
@@ -160,6 +166,16 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		OnPropertyChanged(nameof(Supplement));
 		OnPropertyChanged(nameof(Net));
 		OnPropertyChanged(nameof(Remaining));
+	}
+
+	void PayAdvance(PayrollPaymentKind kind) {
+		if(IsBusy || (Entity.Id == 0 && !Save()))
+			return;
+
+		var amount = kind == PayrollPaymentKind.OfficialAdvance ? Entity.Employee.OfficialAdvance : Entity.Employee.UnofficialAdvance;
+		NavigationManager.OpenViewModel<ActualExpenseViewModel, IEntityUoWBuilder>(
+			this, EntityUoWBuilder.ForCreate(), OpenPageOptions.AsSlave,
+			configureViewModel: expense => expense.FillPayrollAdvance(Entity.Id, kind, amount));
 	}
 
 	void OnExpensesChanged(EntityChangeEvent[] _) => LoadPayments();

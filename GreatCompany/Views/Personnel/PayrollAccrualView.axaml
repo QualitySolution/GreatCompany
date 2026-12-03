@@ -89,6 +89,14 @@
                 </StackPanel>
 
                 <TextBlock Text="Выплаты" FontWeight="SemiBold" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8" IsEnabled="{Binding !IsBusy}">
+                    <Button Content="{Binding Entity.Employee.OfficialAdvance, StringFormat='Выплатить официальный аванс · {0:N2}'}"
+                            Command="{Binding PayAdvanceCommand}"
+                            CommandParameter="{x:Static models:PayrollPaymentKind.OfficialAdvance}" />
+                    <Button Content="{Binding Entity.Employee.UnofficialAdvance, StringFormat='Выплатить неофициальный аванс · {0:N2}'}"
+                            Command="{Binding PayAdvanceCommand}"
+                            CommandParameter="{x:Static models:PayrollPaymentKind.UnofficialAdvance}" />
+                </WrapPanel>
                 <TextBlock Text="Выплаты появятся здесь после привязки фактического расхода к начислению."
                            TextWrapping="Wrap" IsVisible="{Binding !Payments.Count}" />
                 <DataGrid ItemsSource="{Binding Payments}" IsReadOnly="True" MaxHeight="270"

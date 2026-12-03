@@ -35,6 +35,8 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.Map(x => x.PayrollMode).CustomSqlType(EnumColumnType<PayrollCalculationMode>()).Not.Nullable();
 			map.Map(x => x.IsArchived).Not.Nullable();
 			map.Map(x => x.OfficialSalary).Not.Nullable();
+			map.Map(x => x.OfficialAdvance).Not.Nullable();
+			map.Map(x => x.UnofficialAdvance).Not.Nullable();
 		});
 		model.Override<TimesheetEntry>(map => {
 			map.Table("timesheet_entries");
@@ -65,6 +67,9 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.References(x => x.PayrollAccrual).Not.Nullable();
 			map.Map(x => x.Description).Not.Nullable();
 			map.Map(x => x.Kind).CustomSqlType(EnumColumnType<PayrollAccrualLineKind>()).Not.Nullable();
+		});
+		model.Override<ActualExpense>(map => {
+			map.Map(x => x.PayrollPaymentKind).CustomSqlType(EnumColumnType<PayrollPaymentKind>());
 		});
 		return model;
 	}

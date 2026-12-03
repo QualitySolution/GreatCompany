@@ -14,7 +14,19 @@ public class DivisionViewModel : CardViewModelBase<Division> {
 			.UseViewModelJournalAndAutocompleter<DivisionJournalViewModel>()
 			.UseViewModelDialog<DivisionViewModel>()
 			.Finish();
+
+		OfficialPayrollAccountEntry = builder.ForProperty(x => x.OfficialPayrollAccount)
+			.UseViewModelJournalAndAutocompleter<AccountJournalViewModel>()
+			.UseViewModelDialog<AccountViewModel>()
+			.Finish();
+
+		UnofficialPayrollAccountEntry = builder.ForProperty(x => x.UnofficialPayrollAccount)
+			.UseViewModelJournalAndAutocompleter<AccountJournalViewModel>()
+			.UseViewModelDialog<AccountViewModel>()
+			.Finish();
 	}
 
 	public IEntityEntryViewModel ParentDivisionEntry { get; }
+	public IEntityEntryViewModel OfficialPayrollAccountEntry { get; }
+	public IEntityEntryViewModel UnofficialPayrollAccountEntry { get; }
 }

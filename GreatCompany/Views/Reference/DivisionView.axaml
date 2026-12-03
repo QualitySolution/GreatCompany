@@ -15,6 +15,10 @@
                 <TextBox Text="{Binding Entity.Name}" />
                 <TextBlock Text="Головное подразделение" />
                 <widgets:EntityEntryView ViewModel="{Binding ParentDivisionEntry}" />
+                <TextBlock Text="Счёт официальных выплат" />
+                <widgets:EntityEntryView ViewModel="{Binding OfficialPayrollAccountEntry}" />
+                <TextBlock Text="Счёт неофициальных выплат" />
+                <widgets:EntityEntryView ViewModel="{Binding UnofficialPayrollAccountEntry}" />
             </StackPanel>
         </Border>
     </DockPanel>

@@ -63,9 +63,13 @@ CREATE TABLE `divisions` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор',
   `name` varchar(255) NOT NULL COMMENT 'Название',
   `parent_division_id` int(10) unsigned DEFAULT NULL COMMENT 'Головной дивизион',
+  `official_payroll_account_id` int(10) unsigned DEFAULT NULL,
+  `unofficial_payroll_account_id` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `fk_divisions_parent_division_idx` (`parent_division_id`),
-  CONSTRAINT `fk_divisions_parent_division` FOREIGN KEY (`parent_division_id`) REFERENCES `divisions` (`id`)
+  CONSTRAINT `fk_divisions_parent_division` FOREIGN KEY (`parent_division_id`) REFERENCES `divisions` (`id`),
+  CONSTRAINT `fk_divisions_official_payroll_account` FOREIGN KEY (`official_payroll_account_id`) REFERENCES `accounts` (`id`),
+  CONSTRAINT `fk_divisions_unofficial_payroll_account` FOREIGN KEY (`unofficial_payroll_account_id`) REFERENCES `accounts` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Дивизион';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -85,6 +89,8 @@ CREATE TABLE `employees` (
   `time_tracking_user_id` int(10) unsigned DEFAULT NULL COMMENT 'ID пользователя в системе учёта трудозатрат',
   `salary` decimal(19,2) DEFAULT NULL COMMENT 'Месячный оклад',
   `official_salary` decimal(19,2) NOT NULL DEFAULT 0.00 COMMENT 'Официальный оклад до НДФЛ',
+  `official_advance` decimal(19,2) NOT NULL DEFAULT 0.00,
+  `unofficial_advance` decimal(19,2) NOT NULL DEFAULT 0.00,
   `payroll_mode` enum('Actual','DailyNorm','FixedSalary') NOT NULL COMMENT 'Способ расчёта зарплаты',
   `daily_norm_hours` decimal(19,2) DEFAULT NULL COMMENT 'Дневная норма в часах',
   `is_archived` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Архивный',
@@ -360,6 +366,7 @@ CREATE TABLE `actual_expenses` (
   `expense_article_id` int(10) unsigned NOT NULL COMMENT 'Статья расхода',
   `planned_expense_id` int(10) unsigned DEFAULT NULL COMMENT 'Ссылка на план',
   `payroll_accrual_id` int(10) unsigned DEFAULT NULL COMMENT 'Начисление зарплаты',
+  `payroll_payment_kind` enum('OfficialAdvance','UnofficialAdvance','OfficialSalary','UnofficialSalary','Offset') DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `fk_actual_expenses_account_idx` (`account_id`),
   KEY `fk_actual_expenses_division_idx` (`division_id`),

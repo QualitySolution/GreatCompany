@@ -42,6 +42,19 @@
                         <TextBlock Text="Официальный оклад до НДФЛ" TextWrapping="Wrap" />
                         <NumericUpDown Value="{Binding Entity.OfficialSalary}" Minimum="0" Maximum="99999999999999999.99"
                                        FormatString="0.00" />
+                        <TextBlock Text="Авансы на руки" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Официальный аванс" TextWrapping="Wrap" />
+                                <NumericUpDown Value="{Binding Entity.OfficialAdvance}" Minimum="0" Maximum="99999999999999999.99"
+                                               FormatString="0.00" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="6">
+                                <TextBlock Text="Неофициальный аванс" TextWrapping="Wrap" />
+                                <NumericUpDown Value="{Binding Entity.UnofficialAdvance}" Minimum="0" Maximum="99999999999999999.99"
+                                               FormatString="0.00" />
+                            </StackPanel>
+                        </Grid>
                         <TextBlock Text="Способ расчёта зарплаты" TextWrapping="Wrap" />
                         <ComboBox ItemsSource="{Binding PayrollModes}" SelectedItem="{Binding Entity.PayrollMode}"
                                   HorizontalAlignment="Stretch">

@@ -12,5 +12,24 @@ public class ActualExpense : ExpenseOperationBase {
 
 	PayrollAccrual? payrollAccrual;
 	[Display(Name = "Начисление зарплаты")]
-	public virtual PayrollAccrual? PayrollAccrual { get => payrollAccrual; set => SetField(ref payrollAccrual, value); }
+	public virtual PayrollAccrual? PayrollAccrual {
+		get => payrollAccrual;
+		set {
+			if(SetField(ref payrollAccrual, value) && value == null)
+				PayrollPaymentKind = null;
+		}
+	}
+
+	PayrollPaymentKind? payrollPaymentKind;
+	[Display(Name = "Вид выплаты")]
+	public virtual PayrollPaymentKind? PayrollPaymentKind { get => payrollPaymentKind; set => SetField(ref payrollPaymentKind, value); }
+
+	public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
+		foreach(var error in base.Validate(validationContext))
+			yield return error;
+		if(PayrollPaymentKind != null && PayrollAccrual == null)
+			yield return new ValidationResult("Укажите начисление зарплаты для выплаты.", [nameof(PayrollAccrual)]);
+		if(PayrollPaymentKind != null && Cost.GetValueOrDefault() <= 0)
+			yield return new ValidationResult("Сумма выплаты должна быть больше нуля.", [nameof(Cost)]);
+	}
 }

@@ -210,8 +210,9 @@ public class TimesheetViewModel : DialogViewModelBase {
 		var page = NavigationManager.OpenViewModel<PayrollAccrualViewModel, IEntityUoWBuilder, Timesheet, int>(
 			this, EntityUoWBuilder.ForCreate(), Table, employeeId, OpenPageOptions.AsSlave);
 		if(page != null) {
-			page.PageClosed += (_, args) => {
-				if(args.CloseSource == CloseSource.Save)
+			page.PageClosed += (_, _) => {
+				// Оформление аванса сохраняет начисление до открытия расхода, поэтому карточку могут закрыть через «Отмену» уже после сохранения.
+				if(page.ViewModel.Entity.Id != 0)
 					Refresh();
 			};
 		}

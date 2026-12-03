@@ -47,6 +47,12 @@ public class Employee : PropertyChangedBase, IDomainObject, IValidatableObject {
 		ErrorMessage = "Укажите допустимую неотрицательную сумму оклада.")]
 	public virtual decimal? Salary { get => salary; set => SetField(ref salary, value); }
 
+	decimal officialSalary;
+	[Display(Name = "Официальный оклад до НДФЛ")]
+	[Range(typeof(decimal), "0", "99999999999999999.99", ParseLimitsInInvariantCulture = true,
+		ErrorMessage = "Укажите допустимую неотрицательную сумму официального оклада.")]
+	public virtual decimal OfficialSalary { get => officialSalary; set => SetField(ref officialSalary, value); }
+
 	WorkingTimeMode? timeMode;
 	[Display(Name = "Режим учёта часов")]
 	[RequiredField]

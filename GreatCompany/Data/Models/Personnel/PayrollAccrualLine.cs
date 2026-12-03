@@ -15,6 +15,7 @@ public class PayrollAccrualLine : PropertyChangedBase, IDomainObject {
 	string description = "";
 	[Display(Name = "Назначение"), RequiredField, MaxText(DescriptionMaxLength)]
 	public virtual string Description { get => description; set => SetField(ref description, value); }
+	public virtual string Title => Description;
 
 	decimal amount;
 	public virtual decimal Amount { get => amount; set => SetField(ref amount, Math.Round(value, 2)); }

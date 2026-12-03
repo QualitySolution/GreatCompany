@@ -34,6 +34,7 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.Map(x => x.TimeTrackingUserId).UniqueKey("uq_employees_time_tracking_user_id");
 			map.Map(x => x.TimeMode).CustomSqlType(EnumColumnType<WorkingTimeMode>()).Not.Nullable();
 			map.Map(x => x.IsArchived).Not.Nullable();
+			map.Map(x => x.OfficialSalary).Not.Nullable();
 		});
 		model.Override<TimesheetEntry>(map => {
 			map.Table("timesheet_entries");
@@ -57,6 +58,7 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.Map(x => x.Month).CustomType("Date").CustomSqlType("date").Not.Nullable()
 				.UniqueKey("uq_payroll_accruals_employee_month");
 			map.Map(x => x.Salary).Not.Nullable();
+			map.Map(x => x.OfficialSalary).Not.Nullable();
 			map.HasMany(x => x.Lines).KeyColumn("payroll_accrual_id").Inverse().Cascade.AllDeleteOrphan();
 		});
 		model.Override<PayrollAccrualLine>(map => {

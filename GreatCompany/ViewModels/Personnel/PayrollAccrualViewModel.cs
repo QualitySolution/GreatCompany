@@ -28,6 +28,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 			Entity.Employee = UoW.GetById<Employee>(employeeId);
 			Entity.Month = timesheet.Dates[0].Date;
 			Entity.Salary = Entity.Employee.Salary;
+			Entity.OfficialSalary = Entity.Employee.OfficialSalary;
 			ApplyTimesheetHours(timesheet);
 			Entity.Lines.Add(new PayrollAccrualLine {
 				PayrollAccrual = Entity, Kind = PayrollAccrualLineKind.Hourly,
@@ -50,6 +51,10 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		loadWorklogsOnOpen = uowBuilder.IsNewEntity && HasWorklogsUser;
 		LoadPayments();
 		deps.ChangeWatcher.BatchSubscribeOnEntity<ActualExpense>(OnExpensesChanged);
+		Entity.PropertyChanged += (_, args) => {
+			if(args.PropertyName == nameof(PayrollAccrual.OfficialSalary))
+				RefreshTotals();
+		};
 
 		Title = Entity.Title;
 		SaveCommand.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
@@ -65,8 +70,10 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public bool HasWorklogsUser => Entity.Employee.TimeTrackingUserId is > 0;
 	public IReadOnlyList<ActualExpense> Payments { get; private set; } = [];
 	public decimal Gross => Entity.Gross;
+	public decimal Net => Entity.Net;
+	public decimal Supplement => Gross - Entity.OfficialSalary;
 	public decimal Paid => Payments.Sum(expense => expense.Cost ?? 0);
-	public decimal Remaining => Gross - Paid;
+	public decimal Remaining => Net - Paid;
 
 	public void LoadWorklogsOnOpen() {
 		if(loadWorklogsOnOpen && RefreshWorklogsAccrualsCommand.CanExecute(null)) {
@@ -153,6 +160,8 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 
 	void RefreshTotals() {
 		OnPropertyChanged(nameof(Gross));
+		OnPropertyChanged(nameof(Supplement));
+		OnPropertyChanged(nameof(Net));
 		OnPropertyChanged(nameof(Remaining));
 	}
 

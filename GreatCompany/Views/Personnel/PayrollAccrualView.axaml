@@ -70,6 +70,18 @@
                     </DataGrid.Columns>
                 </DataGrid>
                 <TextBlock Text="{Binding Gross, StringFormat='Всего начислено {0:N2}'}" HorizontalAlignment="Right" />
+                <StackPanel HorizontalAlignment="Right" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Официальная часть до НДФЛ" VerticalAlignment="Center" />
+                        <NumericUpDown Value="{Binding Entity.OfficialSalary}" FormatString="0.00"
+                                       Minimum="0" Maximum="99999999999999999.99" Width="160"
+                                       ShowButtonSpinner="False" AllowSpin="False" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Entity.IncomeTax, StringFormat='НДФЛ 13% — {0:N2}'}" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding Entity.OfficialNet, StringFormat='Официально на руки {0:N2}'}" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding Supplement, StringFormat='Доплата {0:N2}'}" HorizontalAlignment="Right" />
+                    <TextBlock Text="{Binding Net, StringFormat='Всего на руки {0:N2}'}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                </StackPanel>
 
                 <TextBlock Text="Выплаты" FontWeight="SemiBold" />
                 <TextBlock Text="Выплаты появятся здесь после привязки фактического расхода к начислению."

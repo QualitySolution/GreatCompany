@@ -15,6 +15,12 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject {
 	decimal? salary;
 	[Display(Name = "Месячный оклад"), RequiredField]
 	public virtual decimal? Salary { get => salary; set => salary = value; }
+	decimal officialSalary;
+	[Display(Name = "Официальная часть до НДФЛ")]
+	[Range(typeof(decimal), "0", "99999999999999999.99", ParseLimitsInInvariantCulture = true,
+		ErrorMessage = "Укажите допустимую неотрицательную сумму официальной части.")]
+	[PropertyChangedAlso(nameof(IncomeTax), nameof(OfficialNet))]
+	public virtual decimal OfficialSalary { get => officialSalary; set => SetField(ref officialSalary, value); }
 	int normMinutes;
 	[Display(Name = "Норма часов за месяц"), Range(1, int.MaxValue, ErrorMessage = "В выбранном месяце нет рабочих дней по календарю.")]
 	[PropertyChangedAlso(nameof(NormHours))]
@@ -30,4 +36,10 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject {
 	public virtual decimal Hours => PayrollMinutes / 60m;
 	public virtual decimal? PayForHours => NormMinutes > 0 ? Salary * PayrollMinutes / NormMinutes : null;
 	public virtual decimal Gross => Lines.Sum(line => line.Amount);
+	public virtual decimal IncomeTax => CalculateIncomeTax(OfficialSalary);
+	public virtual decimal OfficialNet => OfficialSalary - IncomeTax;
+	public virtual decimal Net => Gross - IncomeTax;
+
+	public static decimal CalculateIncomeTax(decimal officialSalary) =>
+		officialSalary - Math.Round(officialSalary * 0.87m, 2, MidpointRounding.AwayFromZero);
 }

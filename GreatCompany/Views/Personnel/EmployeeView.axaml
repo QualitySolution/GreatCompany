@@ -28,6 +28,9 @@
                     <TextBlock Text="Месячный оклад" />
                     <NumericUpDown Value="{Binding Entity.Salary}" Minimum="0" Maximum="99999999999999999.99"
                                    FormatString="0.00" />
+                    <TextBlock Text="Официальный оклад до НДФЛ" />
+                    <NumericUpDown Value="{Binding Entity.OfficialSalary}" Minimum="0" Maximum="99999999999999999.99"
+                                   FormatString="0.00" />
                     <TextBlock Text="Режим учёта часов" />
                     <ComboBox ItemsSource="{Binding TimeModes}" SelectedItem="{Binding Entity.TimeMode}"
                               HorizontalAlignment="Stretch">

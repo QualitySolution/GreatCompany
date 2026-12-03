@@ -8,7 +8,11 @@
              Background="{DynamicResource QsBrushCanvas}"
              x:DataType="vm:ProjectViewModel">
     <DockPanel>
-        <views:CardButtons DockPanel.Dock="Top" Margin="8" Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="8">
+            <views:CardButtons Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
+            <CheckBox Grid.Column="1" Content="Архивный" IsChecked="{Binding Entity.IsArchived}"
+                      Margin="8,0,0,0" VerticalAlignment="Center" />
+        </Grid>
         <Border Classes="card" Margin="8,0,8,8" Width="400" HorizontalAlignment="Left" VerticalAlignment="Top">
             <StackPanel Spacing="10">
                 <TextBlock Text="Название" />
@@ -17,7 +21,6 @@
                 <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
                 <TextBlock Text="Родительский проект" />
                 <widgets:EntityEntryView ViewModel="{Binding ParentProjectEntry}" />
-                <CheckBox Content="Архивный" IsChecked="{Binding Entity.IsArchived}" />
             </StackPanel>
         </Border>
     </DockPanel>

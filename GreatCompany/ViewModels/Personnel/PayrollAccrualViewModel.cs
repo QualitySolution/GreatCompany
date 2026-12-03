@@ -77,6 +77,8 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public decimal Supplement => Gross - Entity.OfficialSalary;
 	public decimal Paid => Payments.Sum(expense => expense.Cost ?? 0);
 	public decimal Remaining => Net - Paid;
+	public decimal OfficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.OfficialAdvance);
+	public decimal UnofficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.UnofficialAdvance);
 
 	public void LoadWorklogsOnOpen() {
 		if(loadWorklogsOnOpen && RefreshWorklogsAccrualsCommand.CanExecute(null)) {
@@ -172,10 +174,16 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		if(IsBusy || (Entity.Id == 0 && !Save()))
 			return;
 
-		var amount = kind == PayrollPaymentKind.OfficialAdvance ? Entity.Employee.OfficialAdvance : Entity.Employee.UnofficialAdvance;
+		var amount = RemainingAdvance(kind);
 		NavigationManager.OpenViewModel<ActualExpenseViewModel, IEntityUoWBuilder>(
 			this, EntityUoWBuilder.ForCreate(), OpenPageOptions.AsSlave,
 			configureViewModel: expense => expense.FillPayrollAdvance(Entity.Id, kind, amount));
+	}
+
+	decimal RemainingAdvance(PayrollPaymentKind kind) {
+		var advance = kind == PayrollPaymentKind.OfficialAdvance ? Entity.Employee.OfficialAdvance : Entity.Employee.UnofficialAdvance;
+		var paid = Payments.Where(expense => expense.PayrollPaymentKind == kind).Sum(expense => expense.Cost ?? 0);
+		return Math.Max(0m, advance - paid);
 	}
 
 	void OnExpensesChanged(EntityChangeEvent[] _) => LoadPayments();
@@ -189,6 +197,8 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		OnPropertyChanged(nameof(Payments));
 		OnPropertyChanged(nameof(Paid));
 		OnPropertyChanged(nameof(Remaining));
+		OnPropertyChanged(nameof(OfficialAdvanceRemaining));
+		OnPropertyChanged(nameof(UnofficialAdvanceRemaining));
 	}
 
 	protected override bool Validate() {

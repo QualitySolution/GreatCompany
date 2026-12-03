@@ -92,10 +92,10 @@
 
                 <TextBlock Text="Выплаты" FontWeight="SemiBold" />
                 <WrapPanel ItemSpacing="8" LineSpacing="8" IsEnabled="{Binding !IsBusy}">
-                    <Button Content="{Binding Entity.Employee.OfficialAdvance, StringFormat='Выплатить официальный аванс · {0:N2}'}"
+                    <Button Content="{Binding OfficialAdvanceRemaining, StringFormat='Выплатить официальный аванс · {0:N2}'}"
                             Command="{Binding PayAdvanceCommand}"
                             CommandParameter="{x:Static models:PayrollPaymentKind.OfficialAdvance}" />
-                    <Button Content="{Binding Entity.Employee.UnofficialAdvance, StringFormat='Выплатить неофициальный аванс · {0:N2}'}"
+                    <Button Content="{Binding UnofficialAdvanceRemaining, StringFormat='Выплатить неофициальный аванс · {0:N2}'}"
                             Command="{Binding PayAdvanceCommand}"
                             CommandParameter="{x:Static models:PayrollPaymentKind.UnofficialAdvance}" />
                 </WrapPanel>

@@ -367,6 +367,7 @@ CREATE TABLE `actual_expenses` (
   `planned_expense_id` int(10) unsigned DEFAULT NULL COMMENT 'Ссылка на план',
   `payroll_accrual_id` int(10) unsigned DEFAULT NULL COMMENT 'Начисление зарплаты',
   `payroll_payment_kind` enum('OfficialAdvance','UnofficialAdvance','OfficialSalary','UnofficialSalary','Offset') DEFAULT NULL,
+  `withheld_income_tax` decimal(19,2) DEFAULT NULL COMMENT 'Удержанный НДФЛ',
   PRIMARY KEY (`id`),
   KEY `fk_actual_expenses_account_idx` (`account_id`),
   KEY `fk_actual_expenses_division_idx` (`division_id`),

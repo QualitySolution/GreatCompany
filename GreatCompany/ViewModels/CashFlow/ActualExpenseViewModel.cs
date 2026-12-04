@@ -12,6 +12,8 @@ using QS.ViewModels.Control.EEVM;
 namespace GreatCompany.ViewModels.CashFlow;
 
 public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
+	bool suggestIncomeTax;
+
 	public ActualExpenseViewModel(
 		IEntityUoWBuilder uowBuilder,
 		CardDependencies deps,
@@ -32,15 +34,40 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 			.Finish();
 
 		FillFromTemplate(templateId);
+		suggestIncomeTax = uowBuilder.IsNewEntity;
 		Entity.PropertyChanged += (_, args) => {
-			if(args.PropertyName == nameof(ActualExpense.PayrollPaymentKind))
+			if(args.PropertyName == nameof(ActualExpense.PayrollPaymentKind)) {
 				OnPropertyChanged(nameof(PaymentKind));
+				OnPropertyChanged(nameof(AmountLabel));
+				OnPropertyChanged(nameof(IsOfficialPayrollPayment));
+			}
+			if(args.PropertyName is nameof(ActualExpense.PayrollPaymentKind) or nameof(ActualExpense.Cost)) {
+				if(suggestIncomeTax && IsOfficialPayrollPayment)
+					Entity.WithheldIncomeTax = Entity.Cost is decimal cost ? PayrollAccrual.CalculateIncomeTax(cost) : null;
+				OnPropertyChanged(nameof(AmountOnHand));
+			}
+			if(args.PropertyName == nameof(ActualExpense.WithheldIncomeTax)) {
+				OnPropertyChanged(nameof(WithheldIncomeTax));
+				OnPropertyChanged(nameof(AmountOnHand));
+			}
 		};
 		SaveCommand.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
 	}
 
 	public IEntityEntryViewModel PlannedExpenseEntry { get; }
 	public IEntityEntryViewModel PayrollAccrualEntry { get; }
+	public bool IsOfficialPayrollPayment => Entity.IsOfficialPayrollPayment;
+	public string AmountLabel => IsOfficialPayrollPayment ? "Сумма до НДФЛ" : "Сумма";
+	public decimal? AmountOnHand => Entity.PayrollAmountOnHand;
+	public decimal? WithheldIncomeTax {
+		get => Entity.WithheldIncomeTax;
+		set {
+			if(value == Entity.WithheldIncomeTax)
+				return;
+			suggestIncomeTax = false;
+			Entity.WithheldIncomeTax = value;
+		}
+	}
 
 	public IReadOnlyList<PayrollPaymentOption> PaymentKinds { get; } = [
 		new(null, "Другая выплата"),

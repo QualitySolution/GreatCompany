@@ -18,11 +18,16 @@
                     <TextBox Text="{Binding Entity.Purpose}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
                     <TextBlock Text="Счёт" />
                     <widgets:EntityEntryView ViewModel="{Binding AccountEntry}" />
-                    <TextBlock Text="Сумма" />
+                    <TextBlock Text="{Binding AmountLabel}" />
                     <Grid ColumnDefinitions="*,Auto">
                         <NumericUpDown Grid.Column="0" Value="{Binding Entity.Cost}" Minimum="0" FormatString="0.00" />
                         <CheckBox Grid.Column="1" Margin="10,0,0,0" Content="Без НДС" IsChecked="{Binding WithoutVat}" IsVisible="{Binding ShowWithoutVat}" />
                     </Grid>
+                    <StackPanel Spacing="8" IsVisible="{Binding IsOfficialPayrollPayment}">
+                        <TextBlock Text="НДФЛ удержано" />
+                        <NumericUpDown Value="{Binding WithheldIncomeTax}" Minimum="0" FormatString="N2" />
+                        <TextBlock Text="{Binding AmountOnHand, StringFormat='На руки {0:N2}', TargetNullValue='На руки —'}" />
+                    </StackPanel>
                     <TextBlock Text="Сумма НДС" IsVisible="{Binding ShowVat}" />
                     <NumericUpDown Value="{Binding Entity.Vat}" Minimum="0" FormatString="0.00" IsVisible="{Binding ShowVat}" />
                     <TextBlock Text="Статья" />

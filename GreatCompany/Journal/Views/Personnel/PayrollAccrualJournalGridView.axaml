@@ -10,7 +10,7 @@
             <DataGridTextColumn Header="Сотрудник" Binding="{Binding Name}" Width="2*" MinWidth="160" />
             <DataGridTextColumn Header="Часы табеля" Binding="{Binding Hours, StringFormat='{}{0:0.##}'}" Width="130" />
             <DataGridTextColumn Header="Всего начислено" Binding="{Binding Gross, StringFormat='{}{0:N2}'}" Width="160" />
-            <DataGridTextColumn Header="Осталось выплатить" Binding="{Binding Remaining, StringFormat='{}{0:N2}'}" Width="170" />
+            <DataGridTextColumn Header="Остаток до НДФЛ" Binding="{Binding Remaining, StringFormat='{}{0:N2}'}" Width="170" />
         </DataGrid.Columns>
     </DataGrid>
 </UserControl>

@@ -76,7 +76,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public decimal Net => Entity.Net;
 	public decimal Supplement => Gross - Entity.OfficialSalary;
 	public decimal Paid => Payments.Sum(expense => expense.Cost ?? 0);
-	public decimal Remaining => Net - Paid;
+	public decimal Remaining => Gross - Paid;
 	public decimal OfficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.OfficialAdvance);
 	public decimal UnofficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.UnofficialAdvance);
 

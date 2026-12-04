@@ -38,7 +38,6 @@ public class PayrollAccrualJournalViewModel : EntityJournalViewModelBase<Payroll
 				.Select(() => accrual.Id).WithAlias(() => result.Id)
 				.Select(() => accrual.Month).WithAlias(() => result.Month)
 				.Select(() => accrual.PayrollMinutes).WithAlias(() => result.PayrollMinutes)
-				.Select(() => accrual.OfficialSalary).WithAlias(() => result.OfficialSalary)
 				.Select(() => employee.LastName).WithAlias(() => result.LastName)
 				.Select(() => employee.FirstName).WithAlias(() => result.FirstName)
 				.Select(() => employee.Patronymic).WithAlias(() => result.Patronymic)
@@ -56,7 +55,6 @@ public class PayrollAccrualJournalNode {
 	public int Id { get; set; }
 	public DateTime Month { get; set; }
 	public int PayrollMinutes { get; set; }
-	public decimal OfficialSalary { get; set; }
 	public string LastName { get; set; } = "";
 	public string FirstName { get; set; } = "";
 	public string? Patronymic { get; set; }
@@ -65,5 +63,5 @@ public class PayrollAccrualJournalNode {
 	public string Name => PersonHelper.PersonNameWithInitials(LastName, FirstName, Patronymic);
 	public string Title => $"{Name} · {Month:MM.yyyy}";
 	public decimal Hours => PayrollMinutes / 60m;
-	public decimal Remaining => Gross.GetValueOrDefault() - PayrollAccrual.CalculateIncomeTax(OfficialSalary) - Paid.GetValueOrDefault();
+	public decimal Remaining => Gross.GetValueOrDefault() - Paid.GetValueOrDefault();
 }

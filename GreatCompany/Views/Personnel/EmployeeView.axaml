@@ -43,10 +43,10 @@
                         <NumericUpDown Value="{Binding Entity.OfficialSalary, Converter={x:Static converters:EmptyDecimalToZeroConverter.Instance}}"
                                        Minimum="0" Maximum="99999999999999999.99"
                                        FormatString="0.00" />
-                        <TextBlock Text="Авансы на руки" FontWeight="SemiBold" />
+                        <TextBlock Text="Авансы" FontWeight="SemiBold" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                             <StackPanel Spacing="6">
-                                <TextBlock Text="Официальный аванс" TextWrapping="Wrap" />
+                                <TextBlock Text="Официальный аванс до НДФЛ" TextWrapping="Wrap" />
                                 <NumericUpDown Value="{Binding Entity.OfficialAdvance, Converter={x:Static converters:EmptyDecimalToZeroConverter.Instance}}"
                                                Minimum="0" Maximum="99999999999999999.99"
                                                FormatString="0.00" />

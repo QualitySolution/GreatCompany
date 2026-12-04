@@ -1,3 +1,4 @@
+using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using GreatCompany.Journal.ViewModels.Personnel;
 using NUnit.Framework;
@@ -27,18 +28,38 @@ public class PayrollAccrualTest {
 		Assert.That(accrual.MissingHourlyNorm, Is.False);
 	}
 
-	[TestCase(0, 0, 0, 59000, Description = "При нулевой официальной части удержания нет")]
-	[TestCase(50000, 6500, 43500, 52500, Description = "НДФЛ удерживается с официальной части, остаток уменьшается на выплату")]
-	[TestCase(0.50, 0.06, 0.44, 58999.94, Description = "Официальная сумма на руки округляется до копеек")]
-	public void SubtractsIncomeTaxFromOfficialSalary(decimal official, decimal tax, decimal officialNet, decimal remaining) {
+	[TestCase(0, 0, 0, 69000, Description = "При нулевой официальной части удержания нет")]
+	[TestCase(50000, 6500, 43500, 62500, Description = "НДФЛ удерживается с официальной части начисления")]
+	[TestCase(0.50, 0.06, 0.44, 68999.94, Description = "Официальная сумма на руки округляется до копеек")]
+	public void SubtractsIncomeTaxFromOfficialSalary(decimal official, decimal tax, decimal officialNet, decimal net) {
 		var accrual = new PayrollAccrual { OfficialSalary = official };
 		accrual.Lines.Add(new PayrollAccrualLine { Amount = 60000m });
 		accrual.Lines.Add(new PayrollAccrualLine { Amount = 9000m });
-		var journal = new PayrollAccrualJournalNode { OfficialSalary = official, Gross = accrual.Gross, Paid = 10000m };
-
 		Assert.That(accrual.IncomeTax, Is.EqualTo(tax));
 		Assert.That(accrual.OfficialNet, Is.EqualTo(officialNet));
-		Assert.That(accrual.Net, Is.EqualTo(remaining + 10000m));
-		Assert.That(journal.Remaining, Is.EqualTo(remaining));
+		Assert.That(accrual.Net, Is.EqualTo(net));
+	}
+
+	[Test(Description = "Расход закрывает начисление полной суммой, а сотрудник получает сумму за вычетом удержания")]
+	public void OfficialPaymentSettlesGrossAccrual() {
+		var expense = new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.OfficialAdvance, Cost = 10000m };
+		expense.WithheldIncomeTax = PayrollAccrual.CalculateIncomeTax(expense.Cost.Value);
+		var journal = new PayrollAccrualJournalNode { Gross = 10000m, Paid = expense.Cost };
+
+		Assert.That(expense.WithheldIncomeTax, Is.EqualTo(1300m));
+		Assert.That(expense.PayrollAmountOnHand, Is.EqualTo(8700m));
+		Assert.That(journal.Remaining, Is.Zero);
+	}
+
+	[Test(Description = "У старой официальной выплаты сумма на руки неизвестна, а смена вида выплаты очищает удержание")]
+	public void UsesWithholdingOnlyForOfficialPayments() {
+		var expense = new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.OfficialSalary, Cost = 10000m };
+
+		Assert.That(expense.PayrollAmountOnHand, Is.Null);
+		expense.WithheldIncomeTax = 1200m;
+		Assert.That(expense.PayrollAmountOnHand, Is.EqualTo(8800m));
+		expense.PayrollPaymentKind = PayrollPaymentKind.UnofficialSalary;
+		Assert.That(expense.WithheldIncomeTax, Is.Null);
+		Assert.That(expense.PayrollAmountOnHand, Is.EqualTo(10000m));
 	}
 }

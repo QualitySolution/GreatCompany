@@ -22,7 +22,21 @@ public class ActualExpense : ExpenseOperationBase {
 
 	PayrollPaymentKind? payrollPaymentKind;
 	[Display(Name = "Вид выплаты")]
-	public virtual PayrollPaymentKind? PayrollPaymentKind { get => payrollPaymentKind; set => SetField(ref payrollPaymentKind, value); }
+	public virtual PayrollPaymentKind? PayrollPaymentKind {
+		get => payrollPaymentKind;
+		set {
+			if(SetField(ref payrollPaymentKind, value) && !IsOfficialPayrollPayment)
+				WithheldIncomeTax = null;
+		}
+	}
+
+	decimal? withheldIncomeTax;
+	[Display(Name = "НДФЛ удержано")]
+	public virtual decimal? WithheldIncomeTax { get => withheldIncomeTax; set => SetField(ref withheldIncomeTax, value); }
+
+	public virtual bool IsOfficialPayrollPayment => PayrollPaymentKind is
+		Personnel.PayrollPaymentKind.OfficialAdvance or Personnel.PayrollPaymentKind.OfficialSalary;
+	public virtual decimal? PayrollAmountOnHand => IsOfficialPayrollPayment ? Cost - WithheldIncomeTax : Cost;
 
 	public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
 		foreach(var error in base.Validate(validationContext))
@@ -31,5 +45,11 @@ public class ActualExpense : ExpenseOperationBase {
 			yield return new ValidationResult("Укажите начисление зарплаты для выплаты.", [nameof(PayrollAccrual)]);
 		if(PayrollPaymentKind != null && Cost.GetValueOrDefault() <= 0)
 			yield return new ValidationResult("Сумма выплаты должна быть больше нуля.", [nameof(Cost)]);
+		if(WithheldIncomeTax is decimal tax) {
+			if(!IsOfficialPayrollPayment)
+				yield return new ValidationResult("Удержанный НДФЛ указывается для официальной выплаты.", [nameof(WithheldIncomeTax)]);
+			else if(tax < 0 || tax > Cost.GetValueOrDefault())
+				yield return new ValidationResult("Удержанный НДФЛ должен быть от нуля до общей суммы выплаты.", [nameof(WithheldIncomeTax)]);
+		}
 	}
 }

@@ -90,15 +90,28 @@
                     <TextBlock Text="{Binding Net, StringFormat='Всего на руки {0:N2}'}" HorizontalAlignment="Right" FontWeight="SemiBold" />
                 </StackPanel>
 
-                <TextBlock Text="Выплаты" FontWeight="SemiBold" />
-                <WrapPanel ItemSpacing="8" LineSpacing="8" IsEnabled="{Binding !IsBusy}">
-                    <Button Content="{Binding OfficialAdvanceRemaining, StringFormat='Выплатить официальный аванс · {0:N2} до НДФЛ'}"
-                            Command="{Binding PayAdvanceCommand}"
-                            CommandParameter="{x:Static models:PayrollPaymentKind.OfficialAdvance}" />
-                    <Button Content="{Binding UnofficialAdvanceRemaining, StringFormat='Выплатить неофициальный аванс · {0:N2}'}"
-                            Command="{Binding PayAdvanceCommand}"
-                            CommandParameter="{x:Static models:PayrollPaymentKind.UnofficialAdvance}" />
-                </WrapPanel>
+                <Grid ColumnDefinitions="Auto,*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6"
+                      IsEnabled="{Binding !IsBusy}">
+                    <TextBlock Text="Выплаты" FontWeight="SemiBold" Margin="0,0,8,0" />
+                    <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="Официальные (до НДФЛ)" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="3" Grid.ColumnSpan="2" Text="Неофициальные" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <Button Grid.Row="1" Grid.Column="1" Content="{Binding OfficialAdvanceRemaining, StringFormat='Аванс · {0:N2}'}"
+                            AutomationProperties.Name="Выплатить официальный аванс"
+                            Command="{Binding PayCommand}"
+                            CommandParameter="{x:Static models:PayrollPaymentKind.OfficialAdvance}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Row="1" Grid.Column="2" Content="{Binding OfficialSalaryRemaining, StringFormat='ЗП · {0:N2}'}"
+                            AutomationProperties.Name="Выплатить официальную зарплату"
+                            Command="{Binding PayCommand}"
+                            CommandParameter="{x:Static models:PayrollPaymentKind.OfficialSalary}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Row="1" Grid.Column="3" Content="{Binding UnofficialAdvanceRemaining, StringFormat='Аванс · {0:N2}'}"
+                            AutomationProperties.Name="Выплатить неофициальный аванс"
+                            Command="{Binding PayCommand}"
+                            CommandParameter="{x:Static models:PayrollPaymentKind.UnofficialAdvance}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Row="1" Grid.Column="4" Content="{Binding UnofficialSalaryRemaining, StringFormat='ЗП · {0:N2}'}"
+                            AutomationProperties.Name="Выплатить неофициальную зарплату"
+                            Command="{Binding PayCommand}"
+                            CommandParameter="{x:Static models:PayrollPaymentKind.UnofficialSalary}" HorizontalAlignment="Stretch" />
+                </Grid>
                 <TextBlock Text="Выплаты появятся здесь после привязки фактического расхода к начислению."
                            TextWrapping="Wrap" IsVisible="{Binding !Payments.Count}" />
                 <DataGrid ItemsSource="{Binding Payments}" IsReadOnly="True" MaxHeight="270"

@@ -83,14 +83,14 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 		}
 	}
 
-	public void FillPayrollAdvance(int accrualId, PayrollPaymentKind kind, decimal amount) {
+	public void FillPayrollPayment(int accrualId, PayrollPaymentKind kind, decimal amount) {
 		var accrual = UoW.GetById<PayrollAccrual>(accrualId);
 		var division = accrual.Employee.Division;
 		Entity.Division = division;
 		Entity.PayrollAccrual = accrual;
 		Entity.PayrollPaymentKind = kind;
 		Entity.Purpose = $"{kind.GetEnumTitle()} — {accrual.Title}";
-		var account = kind == PayrollPaymentKind.OfficialAdvance ? division.OfficialPayrollAccount : division.UnofficialPayrollAccount;
+		var account = Entity.IsOfficialPayrollPayment ? division.OfficialPayrollAccount : division.UnofficialPayrollAccount;
 		if(account != null)
 			Entity.Account = account;
 		Entity.Cost = amount;

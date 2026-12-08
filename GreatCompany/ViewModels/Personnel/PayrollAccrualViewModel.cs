@@ -47,9 +47,9 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 			this.WhenAnyValue(x => x.IsBusy).Select(busy => !busy && HasWorklogsUser));
 		refreshAccruals.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
 		RefreshWorklogsAccrualsCommand = refreshAccruals;
-		var payAdvance = ReactiveCommand.Create<PayrollPaymentKind>(PayAdvance);
-		payAdvance.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
-		PayAdvanceCommand = payAdvance;
+		var pay = ReactiveCommand.Create<PayrollPaymentKind>(Pay);
+		pay.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		PayCommand = pay;
 		loadWorklogsOnOpen = uowBuilder.IsNewEntity && HasWorklogsUser;
 		LoadPayments();
 		deps.ChangeWatcher.BatchSubscribeOnEntity<ActualExpense>(OnExpensesChanged);
@@ -69,7 +69,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public ICommand RemoveLineCommand { get; }
 	public ICommand RefreshHoursCommand { get; }
 	public ICommand RefreshWorklogsAccrualsCommand { get; }
-	public ICommand PayAdvanceCommand { get; }
+	public ICommand PayCommand { get; }
 	public bool HasWorklogsUser => Entity.Employee.TimeTrackingUserId is > 0;
 	public IReadOnlyList<ActualExpense> Payments { get; private set; } = [];
 	public decimal Gross => Entity.Gross;
@@ -79,6 +79,8 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public decimal Remaining => Gross - Paid;
 	public decimal OfficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.OfficialAdvance);
 	public decimal UnofficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.UnofficialAdvance);
+	public decimal OfficialSalaryRemaining => Entity.RemainingSalary(official: true, Payments);
+	public decimal UnofficialSalaryRemaining => Entity.RemainingSalary(official: false, Payments);
 
 	public void LoadWorklogsOnOpen() {
 		if(loadWorklogsOnOpen && RefreshWorklogsAccrualsCommand.CanExecute(null)) {
@@ -168,16 +170,23 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		OnPropertyChanged(nameof(Supplement));
 		OnPropertyChanged(nameof(Net));
 		OnPropertyChanged(nameof(Remaining));
+		OnPropertyChanged(nameof(OfficialSalaryRemaining));
+		OnPropertyChanged(nameof(UnofficialSalaryRemaining));
 	}
 
-	void PayAdvance(PayrollPaymentKind kind) {
+	void Pay(PayrollPaymentKind kind) {
 		if(IsBusy || (Entity.Id == 0 && !Save()))
 			return;
 
-		var amount = RemainingAdvance(kind);
+		var amount = kind switch {
+			PayrollPaymentKind.OfficialAdvance or PayrollPaymentKind.UnofficialAdvance => RemainingAdvance(kind),
+			PayrollPaymentKind.OfficialSalary => OfficialSalaryRemaining,
+			PayrollPaymentKind.UnofficialSalary => UnofficialSalaryRemaining,
+			_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
+		};
 		NavigationManager.OpenViewModel<ActualExpenseViewModel, IEntityUoWBuilder>(
 			this, EntityUoWBuilder.ForCreate(), OpenPageOptions.AsSlave,
-			configureViewModel: expense => expense.FillPayrollAdvance(Entity.Id, kind, amount));
+			configureViewModel: expense => expense.FillPayrollPayment(Entity.Id, kind, amount));
 	}
 
 	decimal RemainingAdvance(PayrollPaymentKind kind) {
@@ -199,6 +208,8 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		OnPropertyChanged(nameof(Remaining));
 		OnPropertyChanged(nameof(OfficialAdvanceRemaining));
 		OnPropertyChanged(nameof(UnofficialAdvanceRemaining));
+		OnPropertyChanged(nameof(OfficialSalaryRemaining));
+		OnPropertyChanged(nameof(UnofficialSalaryRemaining));
 	}
 
 	protected override bool Validate() {

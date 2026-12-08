@@ -40,6 +40,15 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject, IValidatableOb
 	public virtual decimal Net => Gross - IncomeTax;
 	public virtual bool MissingHourlyNorm => NormMinutes <= 0 && Lines.Any(line => line.Kind == PayrollAccrualLineKind.Hourly);
 
+	public virtual decimal RemainingSalary(bool official, IEnumerable<ActualExpense> payments) {
+		var accrued = official ? OfficialSalary : Gross - OfficialSalary;
+		var paid = payments.Where(expense => official
+			? expense.IsOfficialPayrollPayment
+			: expense.PayrollPaymentKind is PayrollPaymentKind.UnofficialAdvance or PayrollPaymentKind.UnofficialSalary)
+			.Sum(expense => expense.Cost ?? 0);
+		return Math.Max(0m, accrued - paid);
+	}
+
 	public virtual void AddBaseLine() {
 		var fixedSalary = Employee.PayrollMode == PayrollCalculationMode.FixedSalary;
 		Lines.Add(new PayrollAccrualLine {

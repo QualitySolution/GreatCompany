@@ -62,4 +62,22 @@ public class PayrollAccrualTest {
 		Assert.That(expense.WithheldIncomeTax, Is.Null);
 		Assert.That(expense.PayrollAmountOnHand, Is.EqualTo(10000m));
 	}
+
+	[Test(Description = "Остаток зарплаты учитывает аванс и предыдущие выплаты только по своей части, официальная часть считается до удержания")]
+	public void SuggestsRemainingSalaryByPaymentKind() {
+		var accrual = new PayrollAccrual { OfficialSalary = 10000m };
+		accrual.Lines.Add(new PayrollAccrualLine { Amount = 18000m });
+		ActualExpense[] payments = [
+			new() { PayrollPaymentKind = PayrollPaymentKind.OfficialAdvance, Cost = 4000m, WithheldIncomeTax = 520m },
+			new() { PayrollPaymentKind = PayrollPaymentKind.OfficialSalary, Cost = 1500m, WithheldIncomeTax = 195m },
+			new() { PayrollPaymentKind = PayrollPaymentKind.UnofficialAdvance, Cost = 2500m },
+			new() { PayrollPaymentKind = PayrollPaymentKind.UnofficialSalary, Cost = 1000m },
+			new() { Cost = 500m }
+		];
+
+		Assert.That(accrual.RemainingSalary(true, payments), Is.EqualTo(4500m));
+		Assert.That(accrual.RemainingSalary(false, payments), Is.EqualTo(4500m));
+		payments[1].Cost = 7500m;
+		Assert.That(accrual.RemainingSalary(true, payments), Is.Zero);
+	}
 }

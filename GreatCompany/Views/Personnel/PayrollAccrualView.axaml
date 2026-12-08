@@ -114,11 +114,13 @@
                 </Grid>
                 <TextBlock Text="Выплаты появятся здесь после привязки фактического расхода к начислению."
                            TextWrapping="Wrap" IsVisible="{Binding !Payments.Count}" />
-                <DataGrid ItemsSource="{Binding Payments}" IsReadOnly="True" MaxHeight="270"
+                <DataGrid ItemsSource="{Binding Payments}" IsReadOnly="True" MaxHeight="270" DoubleTapped="OpenPayment"
                           AutoGenerateColumns="False" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Дата" Width="110" x:DataType="expenses:ActualExpense"
                                             Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" />
+                        <DataGridTextColumn Header="Вид выплаты" Width="175" x:DataType="expenses:ActualExpense"
+                                            Binding="{Binding PayrollPaymentKind, Converter={x:Static converters:EnumTitleConverter.Instance}, TargetNullValue='Не указан'}" />
                         <DataGridTextColumn Header="Назначение" Width="*" x:DataType="expenses:ActualExpense"
                                             Binding="{Binding Purpose}" />
                         <DataGridTextColumn Header="На руки" Width="125" x:DataType="expenses:ActualExpense"

@@ -174,6 +174,10 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		OnPropertyChanged(nameof(UnofficialSalaryRemaining));
 	}
 
+	public void OpenPayment(int expenseId) =>
+		NavigationManager.OpenViewModel<ActualExpenseViewModel, IEntityUoWBuilder>(
+			this, EntityUoWBuilder.ForOpen(expenseId), OpenPageOptions.AsSlave);
+
 	void Pay(PayrollPaymentKind kind) {
 		if(IsBusy || (Entity.Id == 0 && !Save()))
 			return;

@@ -10,7 +10,10 @@
              x:DataType="vm:PayrollAccrualViewModel"
              Background="{DynamicResource QsBrushCanvas}">
     <DockPanel Margin="16">
-        <views:CardButtons DockPanel.Dock="Top" Margin="0,0,0,12" Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="False">
+            <views:CardButtons DockPanel.Dock="Left" Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
+            <Button DockPanel.Dock="Right" Content="Скачать PDF" Click="ExportPdf" IsEnabled="{Binding !IsBusy}" />
+        </DockPanel>
         <ScrollViewer>
             <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Stretch">
                 <TextBlock Text="{Binding Entity.Title}" FontWeight="SemiBold" />

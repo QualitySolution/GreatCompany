@@ -7,6 +7,7 @@ using QS.Updater.App;
 using QS.Updater.App.Views;
 using GreatCompany.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using QS.Dialog;
 using QS.ErrorReporting;
 using QS.Launcher;
 using QS.Project;
@@ -21,14 +22,8 @@ public static class Program {
 	public static void Main(string[] args) {
 		logger.Info("=== Старт приложения ===");
 
-		// отправителя отчёта задаём после входа в базу, до этого контейнера нет
 		var crashReporting = new CrashReporting();
 		crashReporting.Subscribe();
-
-		TaskScheduler.UnobservedTaskException += (_, e) => {
-			logger.Error(e.Exception, "Необработанное исключение в фоновой задаче.");
-			e.SetObserved();
-		};
 
 		string? connectionString = Environment.GetEnvironmentVariable("QS_CONNECTION_STRING");
 		string? login = Environment.GetEnvironmentVariable("QS_LOGIN");
@@ -39,6 +34,8 @@ public static class Program {
 
 		// окно лончера создаётся из этих сервисов внутри рабочего цикла Avalonia, освобождаем после него
 		using var startupServices = ConfigureStartupServices(string.IsNullOrEmpty(connectionString));
+		crashReporting.Reporter = startupServices.GetRequiredService<IErrorReporter>();
+		crashReporting.Settings = startupServices.GetRequiredService<IErrorReportingSettings>();
 
 		BuildAvaloniaApp(startupServices, crashReporting, connectionString, login, sessionId, baseTitle)
 			.StartWithClassicDesktopLifetime(args);
@@ -46,7 +43,7 @@ public static class Program {
 	}
 
 	private static AutofacServiceProvider ConfigureStartupServices(bool withLauncher) {
-		var startupServices = new ServiceCollection();
+		var startupServices = new ServiceCollection().AddInteractive();
 
 		if(withLauncher) {
 			startupServices
@@ -55,11 +52,10 @@ public static class Program {
 				.AddPages()
 				.AddLauncherViewModels()
 				.UseInProcessRunner()
-				.AddInteractive()
 				.AddGuiClasses();
 		}
 
-		var builder = new ContainerBuilder();
+		var builder = new ContainerBuilder().AddApplicationInfo().AddErrorReporting(withDatabase: false);
 		builder.Populate(startupServices);
 		if(withLauncher) {
 			builder.Register(ctx => {
@@ -90,5 +86,5 @@ public static class Program {
 			.UsePlatformDetect()
 			.WithInterFont()
 			.LogToTrace()
-			.UseReactiveUI(_ => { });
+			.UseReactiveUI(builder => builder.WithExceptionHandler(RxAppExceptionHandler.Handler));
 }

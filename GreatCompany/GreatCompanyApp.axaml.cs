@@ -48,21 +48,26 @@ public partial class GreatCompanyApp : Application {
 			return;
 		}
 
-		// контейнера ещё нет и разбирать ошибку нечем, но перехват нужен уже сейчас.
-		// без него падение в лончере или при сборке контейнера молча закрывает приложение
-		DispatcherExceptionHandler.Install();
-		RxAppExceptionHandler.Install();
+		var errorHandling = startupServices!.GetRequiredService<IErrorHandlingService>();
+		DispatcherExceptionHandler.Install(errorHandling);
+		RxAppExceptionHandler.Install(errorHandling);
+		TaskScheduler.UnobservedTaskException += (_, e) => {
+			Dispatcher.UIThread.Post(() => RxAppExceptionHandler.Handler.OnNext(e.Exception));
+			e.SetObserved();
+		};
 
 		if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
 			desktop.Exit += (_, _) => DisposeApplicationServices();
 
 			if(string.IsNullOrEmpty(connectionString))
 				ShowLauncher(desktop);
-			else {
-				var mainWindow = CreateMainWindow(connectionString, login, sessionId, baseTitle);
-				SetupMainWindowLifetime(desktop, mainWindow);
-				desktop.MainWindow = mainWindow;
-			}
+			else
+				Dispatcher.UIThread.Post(() => {
+					var mainWindow = CreateMainWindow(connectionString, login, sessionId, baseTitle);
+					SetupMainWindowLifetime(desktop, mainWindow);
+					desktop.MainWindow = mainWindow;
+					mainWindow.Show();
+				});
 		}
 
 		base.OnFrameworkInitializationCompleted();

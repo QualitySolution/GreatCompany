@@ -18,7 +18,7 @@ internal static class CompositionRoot {
 			.AddApplicationInfo()
 			.AddAvaloniaNavigation()
 			.AddDeletion()
-			.AddErrorReporting()
+			.AddErrorReporting(withDatabase: true)
 			.AddValidation()
 			.AddViewModels();
 

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
-using System.Xml;
 using System.Xml.Linq;
 using GreatCompany.Data.Models.Personnel;
 using QS.DomainModel.UoW;
@@ -18,10 +17,6 @@ public sealed class ProductionCalendar(IUnitOfWorkFactory uowFactory) {
 			imported = Parse(xml, year);
 		} catch(HttpRequestException e) when(e.StatusCode == HttpStatusCode.NotFound) {
 			return $"Календарь за {year} год ещё недоступен на XMLCalendar.";
-		} catch(Exception e) when(e is HttpRequestException or TaskCanceledException) {
-			return "Не удалось скачать календарь с XMLCalendar. Попробуйте ещё раз.";
-		} catch(Exception e) when(e is FormatException or XmlException) {
-			return "XMLCalendar вернул некорректный календарь.";
 		}
 
 		using var uow = uowFactory.Create();

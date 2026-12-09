@@ -115,7 +115,7 @@ internal static class DependencyInjection {
 	/// <summary>
 	/// Цепочку обработчиков проходит каждая непредвиденная ошибка, неопознанная попадает в отчёт
 	/// </summary>
-	public static ContainerBuilder AddErrorReporting(this ContainerBuilder builder) {
+	public static ContainerBuilder AddErrorReporting(this ContainerBuilder builder, bool withDatabase) {
 		builder.RegisterType<AvaloniaErrorDialog>().As<IUnexpectedErrorDialog>().SingleInstance();
 		builder.RegisterType<ErrorHandlingService>().As<IErrorHandlingService>().SingleInstance();
 		builder.RegisterType<DesktopErrorReporter>().As<IErrorReporter>().SingleInstance();
@@ -127,14 +127,17 @@ internal static class DependencyInjection {
 		builder.Register(_ => new ErrorReportingSettings(true, false, true, 300)).As<IErrorReportingSettings>().SingleInstance();
 #endif
 
-		// кто именно поймал ошибку
-		builder.Register(ctx => ctx.Resolve<IUserService>().GetCurrentUser()).As<IUserInfo>().SingleInstance();
-
 		// разбор останавливается на первом обработчике, вернувшем true
 		// MySqlExceptionErrorNumberLogger всегда возвращает false, он только пишет номера ошибок MySQL в лог
 		builder.RegisterType<MySqlExceptionErrorNumberLogger>().As<IErrorHandler>();
-		builder.RegisterType<ConnectionIsLost>().As<IErrorHandler>();
+		if(withDatabase)
+			builder.RegisterType<ConnectionIsLost>().As<IErrorHandler>();
 		builder.RegisterType<GrpcConnectionIsLost>().As<IErrorHandler>();
+
+		if(!withDatabase)
+			return builder;
+
+		builder.Register(ctx => ctx.Resolve<IUserService>().GetCurrentUser()).As<IUserInfo>().SingleInstance();
 		builder.RegisterType<MySqlExceptionAccessDenied>().As<IErrorHandler>();
 		builder.RegisterType<MySqlExceptionNoSpace>().As<IErrorHandler>();
 		builder.RegisterType<MySqlException1055OnlyFullGroupBy>().As<IErrorHandler>();

@@ -9,49 +9,64 @@
              x:DataType="vm:ActualExpenseViewModel">
     <DockPanel>
         <views:CardButtons DockPanel.Dock="Top" Margin="8" Save="{Binding SaveCommand}" Cancel="{Binding CancelCommand}" />
-        <ScrollViewer>
-            <Border Classes="card" Margin="8,0,8,8" Width="460" HorizontalAlignment="Left" VerticalAlignment="Top">
-                <StackPanel Spacing="10">
-                    <TextBlock Text="Дата" />
-                    <CalendarDatePicker SelectedDate="{Binding Entity.Date}" HorizontalAlignment="Stretch" />
-                    <TextBlock Text="Назначение" />
-                    <TextBox Text="{Binding Entity.Purpose}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
-                    <TextBlock Text="Счёт" />
-                    <widgets:EntityEntryView ViewModel="{Binding AccountEntry}" />
-                    <TextBlock Text="{Binding AmountLabel}" />
-                    <Grid ColumnDefinitions="*,Auto">
-                        <NumericUpDown Grid.Column="0" Value="{Binding Entity.Cost}" Minimum="0" FormatString="0.00" />
-                        <CheckBox Grid.Column="1" Margin="10,0,0,0" Content="Без НДС" IsChecked="{Binding WithoutVat}" IsVisible="{Binding ShowWithoutVat}" />
-                    </Grid>
-                    <StackPanel Spacing="8" IsVisible="{Binding IsOfficialPayrollPayment}">
-                        <TextBlock Text="НДФЛ удержано" />
-                        <NumericUpDown Value="{Binding WithheldIncomeTax}" Minimum="0" FormatString="N2" />
-                        <TextBlock Text="{Binding AmountOnHand, StringFormat='На руки {0:N2}', TargetNullValue='На руки —'}" />
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="8,0,8,8" VerticalAlignment="Top">
+                <Border Classes="card" VerticalAlignment="Top">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="Расход" FontWeight="SemiBold" />
+                        <TextBlock Text="Дата" />
+                        <CalendarDatePicker SelectedDate="{Binding Entity.Date}" HorizontalAlignment="Stretch" />
+                        <TextBlock Text="Назначение" />
+                        <TextBox Text="{Binding Entity.Purpose}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
+                        <TextBlock Text="Счёт" />
+                        <widgets:EntityEntryView ViewModel="{Binding AccountEntry}" />
+                        <TextBlock Text="{Binding AmountLabel}" />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <NumericUpDown Grid.Column="0" Value="{Binding Entity.Cost}" Minimum="0" FormatString="0.00" />
+                            <CheckBox Grid.Column="1" Margin="10,0,0,0" Content="Без НДС" IsChecked="{Binding WithoutVat}" IsVisible="{Binding ShowWithoutVat}" />
+                        </Grid>
+                        <StackPanel Spacing="8" IsVisible="{Binding IsOfficialPayrollPayment}">
+                            <TextBlock Text="НДФЛ удержано" />
+                            <NumericUpDown Value="{Binding WithheldIncomeTax}" Minimum="0" FormatString="N2" />
+                            <TextBlock Text="{Binding AmountOnHand, StringFormat='На руки {0:N2}', TargetNullValue='На руки —'}" />
+                        </StackPanel>
+                        <TextBlock Text="Сумма НДС" IsVisible="{Binding ShowVat}" />
+                        <NumericUpDown Value="{Binding Entity.Vat}" Minimum="0" FormatString="0.00" IsVisible="{Binding ShowVat}" />
                     </StackPanel>
-                    <TextBlock Text="Сумма НДС" IsVisible="{Binding ShowVat}" />
-                    <NumericUpDown Value="{Binding Entity.Vat}" Minimum="0" FormatString="0.00" IsVisible="{Binding ShowVat}" />
-                    <TextBlock Text="Статья" />
-                    <widgets:EntityEntryView ViewModel="{Binding ExpenseArticleEntry}" />
-                    <TextBlock Text="Проект" />
-                    <widgets:EntityEntryView ViewModel="{Binding ProjectEntry}" />
-                    <TextBlock Text="Подразделение" />
-                    <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
-                    <TextBlock Text="Ссылка на план" />
-                    <widgets:EntityEntryView ViewModel="{Binding PlannedExpenseEntry}" />
-                    <TextBlock Text="Начисление зарплаты" />
-                    <widgets:EntityEntryView ViewModel="{Binding PayrollAccrualEntry}" />
-                    <StackPanel Spacing="8" IsVisible="{Binding Entity.PayrollAccrual, Converter={x:Static ObjectConverters.IsNotNull}}">
-                        <TextBlock Text="Вид выплаты" />
-                        <ComboBox ItemsSource="{Binding PaymentKinds}" SelectedItem="{Binding PaymentKind}" HorizontalAlignment="Stretch">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PayrollPaymentOption">
-                                    <TextBlock Text="{Binding Title}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </StackPanel>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="8">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Учёт расхода" FontWeight="SemiBold" />
+                            <TextBlock Text="Статья" />
+                            <widgets:EntityEntryView ViewModel="{Binding ExpenseArticleEntry}" />
+                            <TextBlock Text="Проект" />
+                            <widgets:EntityEntryView ViewModel="{Binding ProjectEntry}" />
+                            <TextBlock Text="Подразделение" />
+                            <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Связанные документы" FontWeight="SemiBold" />
+                            <TextBlock Text="Ссылка на план" />
+                            <widgets:EntityEntryView ViewModel="{Binding PlannedExpenseEntry}" />
+                            <TextBlock Text="Начисление зарплаты" />
+                            <widgets:EntityEntryView ViewModel="{Binding PayrollAccrualEntry}" />
+                            <StackPanel Spacing="8" IsVisible="{Binding Entity.PayrollAccrual, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Text="Вид выплаты" />
+                                <ComboBox ItemsSource="{Binding PaymentKinds}" SelectedItem="{Binding PaymentKind}" HorizontalAlignment="Stretch">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PayrollPaymentOption">
+                                            <TextBlock Text="{Binding Title}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Border>
+            </Grid>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

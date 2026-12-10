@@ -3,6 +3,7 @@
 * xref:cash-flow.adoc[Денежные потоки]
 * xref:employees.adoc[Сотрудники]
 * xref:timesheet.adoc[Табель рабочего времени]
+* xref:payroll.adoc[Зарплата]
 * xref:worklogs.adoc[Система учёта времени]
 * xref:analytics.adoc[Аналитика]
 * xref:templates.adoc[Шаблоны]

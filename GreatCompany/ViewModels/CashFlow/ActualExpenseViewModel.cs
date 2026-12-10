@@ -78,7 +78,7 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 	}
 
 	public IReadOnlyList<PayrollPaymentOption> PaymentKinds { get; } = [
-		new(null, "Другая выплата"),
+		new(null, ActualExpense.OtherPayrollPaymentTitle),
 		.. Enum.GetValues<PayrollPaymentKind>().Where(kind => kind != PayrollPaymentKind.Offset)
 			.Select(kind => new PayrollPaymentOption(kind, kind.GetEnumTitle()))
 	];

@@ -62,7 +62,7 @@ public static class PayslipPdf {
 				["Дата", "Вид выплаты", "Назначение", "На руки", "НДФЛ", "До НДФЛ"]);
 			foreach(var payment in payments)
 				AddRow(paid, 3, [payment.Date?.ToString("dd.MM.yyyy", Russian) ?? "-",
-					payment.PayrollPaymentKind?.GetEnumTitle() ?? "Не указан", payment.Purpose ?? "",
+					payment.PayrollPaymentTitle, payment.Purpose ?? "",
 					Money(payment.PayrollAmountOnHand), Money(payment.WithheldIncomeTax), Money(payment.Cost)]);
 			AddTotal(page, "Всего выплат до НДФЛ", payments.Sum(payment => payment.Cost));
 		}

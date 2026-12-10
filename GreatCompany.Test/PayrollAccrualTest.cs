@@ -63,8 +63,8 @@ public class PayrollAccrualTest {
 		Assert.That(expense.PayrollAmountOnHand, Is.EqualTo(10000m));
 	}
 
-	[Test(Description = "Остаток зарплаты учитывает аванс и предыдущие выплаты только по своей части, официальная часть считается до удержания")]
-	public void SuggestsRemainingSalaryByPaymentKind() {
+	[Test(Description = "Обе кнопки зарплаты делят общий остаток, в котором учтены все выплаты, включая другую выплату и зачёт")]
+	public void SplitsRemainingSalaryAfterAllPayments() {
 		var accrual = new PayrollAccrual { OfficialSalary = 10000m };
 		accrual.Lines.Add(new PayrollAccrualLine { Amount = 18000m });
 		ActualExpense[] payments = [
@@ -75,9 +75,35 @@ public class PayrollAccrualTest {
 			new() { Cost = 500m }
 		];
 
-		Assert.That(accrual.RemainingSalary(true, payments), Is.EqualTo(4500m));
-		Assert.That(accrual.RemainingSalary(false, payments), Is.EqualTo(4500m));
+		Assert.That(payments[4].PayrollPaymentTitle, Is.EqualTo("Другая выплата"));
+		Assert.That(accrual.RemainingSalary(payments), Is.EqualTo((4500m, 4000m)));
+		payments[4].PayrollPaymentKind = PayrollPaymentKind.Offset;
+		Assert.That(accrual.RemainingSalary(payments), Is.EqualTo((4500m, 4000m)));
 		payments[1].Cost = 7500m;
-		Assert.That(accrual.RemainingSalary(true, payments), Is.Zero);
+		Assert.That(accrual.RemainingSalary(payments), Is.EqualTo((0m, 2500m)));
+		payments[4].Cost = 5000m;
+		Assert.That(accrual.RemainingSalary(payments), Is.EqualTo((0m, 0m)));
+	}
+
+	[Test(Description = "Если общий остаток меньше непогашенной официальной части, сумма на официальной кнопке ограничена общим остатком")]
+	public void CapsOfficialSalaryAtTotalRemaining() {
+		var accrual = new PayrollAccrual { OfficialSalary = 10000m };
+		accrual.Lines.Add(new PayrollAccrualLine { Amount = 18000m });
+
+		Assert.That(accrual.RemainingSalary([new ActualExpense { Cost = 15000m }]), Is.EqualTo((3000m, 0m)));
+	}
+
+	[Test(Description = "При недоплаченном авансе окончательный расчёт берёт фактическую выплату и сохраняет официальный остаток")]
+	public void UsesActualAdvanceAndKeepsOfficialSalarySeparate() {
+		var accrual = new PayrollAccrual {
+			Employee = new Employee { UnofficialAdvance = 25000m },
+			OfficialSalary = 30000m
+		};
+		accrual.Lines.Add(new PayrollAccrualLine { Amount = 60000m });
+
+		Assert.That(accrual.RemainingSalary([]), Is.EqualTo((30000m, 30000m)));
+		Assert.That(accrual.RemainingSalary([
+			new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.UnofficialAdvance, Cost = 10000m }
+		]), Is.EqualTo((30000m, 20000m)));
 	}
 }

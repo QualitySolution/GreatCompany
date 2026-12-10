@@ -122,7 +122,7 @@
                         <DataGridTextColumn Header="Дата" Width="110" x:DataType="expenses:ActualExpense"
                                             Binding="{Binding Date, StringFormat='{}{0:dd.MM.yyyy}'}" />
                         <DataGridTextColumn Header="Вид выплаты" Width="175" x:DataType="expenses:ActualExpense"
-                                            Binding="{Binding PayrollPaymentKind, Converter={x:Static converters:EnumTitleConverter.Instance}, TargetNullValue='Не указан'}" />
+                                            Binding="{Binding PayrollPaymentTitle}" />
                         <DataGridTextColumn Header="Назначение" Width="*" x:DataType="expenses:ActualExpense"
                                             Binding="{Binding Purpose}" />
                         <DataGridTextColumn Header="На руки" Width="125" x:DataType="expenses:ActualExpense"

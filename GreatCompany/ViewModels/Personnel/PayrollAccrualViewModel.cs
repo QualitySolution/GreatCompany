@@ -79,8 +79,8 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public decimal Remaining => Gross - Paid;
 	public decimal OfficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.OfficialAdvance);
 	public decimal UnofficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.UnofficialAdvance);
-	public decimal OfficialSalaryRemaining => Entity.RemainingSalary(official: true, Payments);
-	public decimal UnofficialSalaryRemaining => Entity.RemainingSalary(official: false, Payments);
+	public decimal OfficialSalaryRemaining => Entity.RemainingSalary(Payments).Official;
+	public decimal UnofficialSalaryRemaining => Entity.RemainingSalary(Payments).Unofficial;
 
 	public void LoadWorklogsOnOpen() {
 		if(loadWorklogsOnOpen && RefreshWorklogsAccrualsCommand.CanExecute(null)) {

@@ -34,10 +34,11 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 			.Finish();
 
 		FillFromTemplate(templateId);
-		suggestIncomeTax = uowBuilder.IsNewEntity;
+		suggestIncomeTax = Entity.WithheldIncomeTax == null || Entity.WithheldIncomeTax == CalculatedIncomeTax;
 		var vatApplied = VatApplies;
 		Entity.PropertyChanged += (_, args) => {
 			if(args.PropertyName == nameof(ActualExpense.PayrollPaymentKind)) {
+				suggestIncomeTax = true;
 				if(vatApplied != VatApplies) {
 					vatApplied = VatApplies;
 					RecalculateVat(Entity);
@@ -48,7 +49,7 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 			}
 			if(args.PropertyName is nameof(ActualExpense.PayrollPaymentKind) or nameof(ActualExpense.Cost)) {
 				if(suggestIncomeTax && IsOfficialPayrollPayment)
-					Entity.WithheldIncomeTax = Entity.Cost is decimal cost ? PayrollAccrual.CalculateIncomeTax(cost) : null;
+					Entity.WithheldIncomeTax = CalculatedIncomeTax;
 				OnPropertyChanged(nameof(AmountOnHand));
 			}
 			if(args.PropertyName == nameof(ActualExpense.WithheldIncomeTax)) {
@@ -63,6 +64,7 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 	public IEntityEntryViewModel PayrollAccrualEntry { get; }
 	protected override bool VatApplies => Entity.PayrollPaymentKind is null or PayrollPaymentKind.Offset;
 	public bool IsOfficialPayrollPayment => Entity.IsOfficialPayrollPayment;
+	decimal? CalculatedIncomeTax => Entity.Cost is decimal cost ? PayrollAccrual.CalculateIncomeTax(cost) : null;
 	public string AmountLabel => IsOfficialPayrollPayment ? "Сумма до НДФЛ" : "Сумма";
 	public decimal? AmountOnHand => Entity.PayrollAmountOnHand;
 	public decimal? WithheldIncomeTax {

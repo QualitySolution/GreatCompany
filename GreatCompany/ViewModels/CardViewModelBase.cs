@@ -55,7 +55,7 @@ public abstract class CardViewModelBase<TEntity> : EntityDialogViewModelBase<TEn
 		var changed = withoutVat != value;
 		withoutVat = value;
 		OnPropertyChanged(nameof(WithoutVat));
-		if(Entity is ExpenseDocumentBase && changed && value)
+		if(Entity is ExpenseDocumentBase && changed)
 			manualExpenseVat = false;
 		if(Entity is IVatDocument document && (Entity is not ExpenseDocumentBase || changed))
 			RecalculateVat(document);

@@ -35,8 +35,13 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 
 		FillFromTemplate(templateId);
 		suggestIncomeTax = uowBuilder.IsNewEntity;
+		var vatApplied = VatApplies;
 		Entity.PropertyChanged += (_, args) => {
 			if(args.PropertyName == nameof(ActualExpense.PayrollPaymentKind)) {
+				if(vatApplied != VatApplies) {
+					vatApplied = VatApplies;
+					RecalculateVat(Entity);
+				}
 				OnPropertyChanged(nameof(PaymentKind));
 				OnPropertyChanged(nameof(AmountLabel));
 				OnPropertyChanged(nameof(IsOfficialPayrollPayment));
@@ -56,6 +61,7 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 
 	public IEntityEntryViewModel PlannedExpenseEntry { get; }
 	public IEntityEntryViewModel PayrollAccrualEntry { get; }
+	protected override bool VatApplies => Entity.PayrollPaymentKind is null or PayrollPaymentKind.Offset;
 	public bool IsOfficialPayrollPayment => Entity.IsOfficialPayrollPayment;
 	public string AmountLabel => IsOfficialPayrollPayment ? "Сумма до НДФЛ" : "Сумма";
 	public decimal? AmountOnHand => Entity.PayrollAmountOnHand;
@@ -94,7 +100,12 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 		if(account != null)
 			Entity.Account = account;
 		Entity.Cost = amount;
-		ApplyWithoutVat(true);
+	}
+
+	public override bool Save() {
+		if(!VatApplies)
+			RecalculateVat(Entity);
+		return base.Save();
 	}
 }
 

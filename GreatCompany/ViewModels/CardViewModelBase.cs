@@ -26,15 +26,18 @@ public abstract class CardViewModelBase<TEntity> : EntityDialogViewModelBase<TEn
 			entity.PropertyChanged += (_, _) => HasChanges = true;
 
 		if(Entity is IVatDocument vatDocument && Entity is INotifyPropertyChanged vatSource) {
-			manualExpenseVat = Entity is ExpenseDocumentBase && Entity.Id != 0;
+			manualExpenseVat = VatApplies && Entity is ExpenseDocumentBase && Entity.Id != 0;
 			// сохранённый документ с нулевым НДС на счёте с НДС - документ без НДС
-			withoutVat = TaxCalculator.HasVat(vatDocument.Account?.TaxRegime) && vatDocument.Vat == 0 && vatDocument.Cost is not (null or 0);
+			withoutVat = VatApplies && TaxCalculator.HasVat(vatDocument.Account?.TaxRegime)
+				&& vatDocument.Vat == 0 && vatDocument.Cost is not (null or 0);
 			vatSource.PropertyChanged += (_, e) => OnVatInputChanged(vatDocument, e.PropertyName);
 		}
 	}
 
+	protected virtual bool VatApplies => true;
+
 	/// <summary>отказаться от НДС имеет смысл только на счёте с НДС</summary>
-	public bool ShowWithoutVat => Entity is IVatDocument document && TaxCalculator.HasVat(document.Account?.TaxRegime);
+	public bool ShowWithoutVat => VatApplies && Entity is IVatDocument document && TaxCalculator.HasVat(document.Account?.TaxRegime);
 
 	/// <summary>у документа без НДС поле НДС не показывается</summary>
 	public bool ShowVat => ShowWithoutVat && !WithoutVat;
@@ -71,11 +74,14 @@ public abstract class CardViewModelBase<TEntity> : EntityDialogViewModelBase<TEn
 		RecalculateVat(document);
 	}
 
-	void RecalculateVat(IVatDocument document) {
+	protected void RecalculateVat(IVatDocument document) {
+		var vatApplies = VatApplies;
+		if(!vatApplies)
+			manualExpenseVat = false;
 		if(document is not ExpenseDocumentBase || !manualExpenseVat || WithoutVat) {
 			calculatingVat = true;
 			try {
-				document.Vat = WithoutVat ? 0 : TaxCalculator.CalculateVat(document.Account?.TaxRegime, document.Cost, document.TaxDate);
+				document.Vat = !vatApplies || WithoutVat ? 0 : TaxCalculator.CalculateVat(document.Account?.TaxRegime, document.Cost, document.TaxDate);
 			} finally {
 				calculatingVat = false;
 			}

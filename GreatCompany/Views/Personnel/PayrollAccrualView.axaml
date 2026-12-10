@@ -60,7 +60,6 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate x:DataType="models:PayrollAccrualLine">
                                     <NumericUpDown Margin="4" Value="{Binding Amount, Mode=TwoWay, Converter={x:Static converters:EmptyDecimalToZeroConverter.Instance}}"
-                                                   IsReadOnly="{Binding !IsManual}"
                                                    ShowButtonSpinner="False" AllowSpin="False" FormatString="0.00"
                                                    Minimum="-99999999999999999.99" Maximum="99999999999999999.99" />
                                 </DataTemplate>

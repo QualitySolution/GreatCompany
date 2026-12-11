@@ -90,9 +90,8 @@
                 </StackPanel>
             </Border>
         </StackPanel>
-        <Grid RowDefinitions="2*,8,3*">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Поступления" FontWeight="SemiBold" Margin="0,0,0,4" />
+        <TabControl SelectedIndex="0" Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+            <TabItem Header="Поступления">
                 <DataGrid ItemsSource="{Binding Income}" DoubleTapped="OpenIncome" ContextRequested="OpenIncomeContextMenu"
                           IsReadOnly="True" AutoGenerateColumns="False"
                           CanUserSortColumns="False" CanUserResizeColumns="True" GridLinesVisibility="Horizontal">
@@ -106,10 +105,8 @@
                         <DataGridTextColumn Header="Факт, ₽" Width="105" CellStyleClasses="number income-actual" Binding="{CompiledBinding Actual, DataType=vm:ProfitabilityIncomeRow}" />
                     </DataGrid.Columns>
                 </DataGrid>
-            </DockPanel>
-            <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource QsBrushBorderSubtle}" />
-            <DockPanel Grid.Row="2" Margin="0,6,0,0">
-                <TextBlock DockPanel.Dock="Top" Text="Расходы" FontWeight="SemiBold" Margin="0,0,0,4" />
+            </TabItem>
+            <TabItem Header="Расходы">
                 <DataGrid ItemsSource="{Binding Expenses}" IsReadOnly="True" AutoGenerateColumns="False"
                           CanUserSortColumns="False" CanUserResizeColumns="True" GridLinesVisibility="Horizontal">
                     <DataGrid.Columns>
@@ -123,7 +120,7 @@
                         <DataGridTextColumn Header="Факт, ₽" Width="105" CellStyleClasses="number" Binding="{CompiledBinding Actual, DataType=vm:ProfitabilityDetailRow}" />
                     </DataGrid.Columns>
                 </DataGrid>
-            </DockPanel>
-        </Grid>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </UserControl>

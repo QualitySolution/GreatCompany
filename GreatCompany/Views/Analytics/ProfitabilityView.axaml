@@ -1,0 +1,128 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GreatCompany.ViewModels.Analytics"
+             xmlns:converters="clr-namespace:QS.Project.Converters;assembly=QS.Project.Avalonia"
+             x:Class="GreatCompany.Views.Analytics.ProfitabilityView"
+             x:DataType="vm:ProfitabilityViewModel"
+             Background="{DynamicResource QsBrushCanvas}">
+    <UserControl.Resources>
+        <x:Double x:Key="DataGridSortIconMinWidth">0</x:Double>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.number TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+        </Style>
+        <Style Selector="DataGridCell TextBlock#CellTextBlock">
+            <Setter Property="Margin" Value="8,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip.Tip" Value="{ReflectionBinding $self.Text}" />
+        </Style>
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+        <Style Selector="DataGridRowGroupHeader">
+            <Setter Property="IsPropertyNameVisible" Value="False" />
+            <Setter Property="IsItemCountVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+            <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                <ComboBox ItemsSource="{Binding Scopes}" SelectedItem="{Binding Scope}" MinWidth="250" MaxWidth="440"
+                          AutomationProperties.Name="Проект или подразделение">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProfitabilityScope">
+                            <TextBlock Text="{Binding Title}" ToolTip.Tip="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox ItemsSource="{x:Static vm:ProfitabilityViewModel.Periods}" SelectedItem="{Binding Period}"
+                          MinWidth="135" AutomationProperties.Name="Режим просмотра">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProfitabilityPeriod">
+                            <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasMonthSelection}">
+                    <Button Content="‹" Command="{Binding PreviousMonthCommand}" IsVisible="{Binding IsSingleMonth}"
+                            ToolTip.Tip="Предыдущий месяц" AutomationProperties.Name="Предыдущий месяц" />
+                    <TextBlock Text="с" VerticalAlignment="Center" IsVisible="{Binding IsRange}" />
+                    <ComboBox ItemsSource="{x:Static vm:ProfitabilityViewModel.Months}"
+                              SelectedIndex="{Binding FromMonthIndex}" Width="115" AutomationProperties.Name="Первый месяц" />
+                    <NumericUpDown Value="{Binding FromYear}" Minimum="1000" Maximum="9998" Increment="1"
+                                   ParsingNumberStyle="None" FormatString="0" Width="150" AutomationProperties.Name="Год первого месяца" />
+                    <Button Content="›" Command="{Binding NextMonthCommand}" IsVisible="{Binding IsSingleMonth}"
+                            ToolTip.Tip="Следующий месяц" AutomationProperties.Name="Следующий месяц" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsRange}">
+                    <TextBlock Text="по" VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{x:Static vm:ProfitabilityViewModel.Months}"
+                              SelectedIndex="{Binding ToMonthIndex}" Width="115" AutomationProperties.Name="Последний месяц" />
+                    <NumericUpDown Value="{Binding ToYear}" Minimum="1000" Maximum="9998" Increment="1"
+                                   ParsingNumberStyle="None" FormatString="0" Width="150" AutomationProperties.Name="Год последнего месяца" />
+                </StackPanel>
+                <CheckBox Content="С НДС" IsChecked="{Binding WithVat}" />
+                <Button Content="Обновить" Command="{Binding RefreshCommand}" />
+            </WrapPanel>
+            <Border Background="{DynamicResource QsBrushSurface}" BorderBrush="{DynamicResource QsBrushBorder}"
+                    BorderThickness="1" CornerRadius="6" Padding="12,8">
+                <StackPanel Spacing="5">
+                    <Grid ColumnDefinitions="172,130,130" ColumnSpacing="12">
+                        <TextBlock Grid.Column="1" Text="План" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="2" Text="Факт" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Summary}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProfitabilitySummaryRow">
+                                <Grid ColumnDefinitions="172,130,130" ColumnSpacing="12" Margin="0,2">
+                                    <TextBlock Text="{Binding Title}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Plan}" HorizontalAlignment="Right" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Actual}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="В расходах учтены прямые операции и трудозатраты."
+                               Foreground="{DynamicResource QsBrushTextSecondary}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        <Grid RowDefinitions="2*,8,3*">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Поступления" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <DataGrid ItemsSource="{Binding Income}" IsReadOnly="True" AutoGenerateColumns="False"
+                          CanUserSortColumns="False" CanUserResizeColumns="True" GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Месяц отчёта" Width="125" Binding="{CompiledBinding Month, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Дата операции" Width="120" Binding="{CompiledBinding Date, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Проект / подразделение" Width="155" Binding="{CompiledBinding Source, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Статья" Width="135" Binding="{CompiledBinding Article, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Назначение" Width="*" MinWidth="115" Binding="{CompiledBinding Purpose, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="План, ₽" Width="105" CellStyleClasses="number" Binding="{CompiledBinding Plan, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Факт, ₽" Width="105" CellStyleClasses="number" Binding="{CompiledBinding Actual, DataType=vm:ProfitabilityDetailRow}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+            <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource QsBrushBorderSubtle}" />
+            <DockPanel Grid.Row="2" Margin="0,6,0,0">
+                <TextBlock DockPanel.Dock="Top" Text="Расходы" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <DataGrid ItemsSource="{Binding Expenses}" IsReadOnly="True" AutoGenerateColumns="False"
+                          CanUserSortColumns="False" CanUserResizeColumns="True" GridLinesVisibility="Horizontal">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Дата / месяц" Width="125" Binding="{CompiledBinding DateOrMonth, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Проект / подразделение" Width="155" Binding="{CompiledBinding Source, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Статья / сотрудник" Width="155" Binding="{CompiledBinding Article, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Назначение" Width="*" MinWidth="115" Binding="{CompiledBinding Purpose, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Время" Width="65" CellStyleClasses="number" Binding="{CompiledBinding Hours, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="₽/час" Width="95" CellStyleClasses="number" Binding="{CompiledBinding HourlyCost, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="План, ₽" Width="105" CellStyleClasses="number" Binding="{CompiledBinding Plan, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Факт, ₽" Width="105" CellStyleClasses="number" Binding="{CompiledBinding Actual, DataType=vm:ProfitabilityDetailRow}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

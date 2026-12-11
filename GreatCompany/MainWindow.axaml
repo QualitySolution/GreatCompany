@@ -168,6 +168,11 @@
                                 <fi:FluentIconSource Icon="ChartMultiple" />
                             </fa:FANavigationViewItem.IconSource>
                         </fa:FANavigationViewItem>
+                        <fa:FANavigationViewItem x:Name="profitabilityMenuItem" Content="Рентабельность">
+                            <fa:FANavigationViewItem.IconSource>
+                                <fi:FluentIconSource Icon="DataArea" />
+                            </fa:FANavigationViewItem.IconSource>
+                        </fa:FANavigationViewItem>
                     </fa:FANavigationViewItem.MenuItems>
                 </fa:FANavigationViewItem>
                 <fa:FANavigationViewItem x:Name="templatesMenuItem" Content="Шаблоны">

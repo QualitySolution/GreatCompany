@@ -1,0 +1,243 @@
+using System.ComponentModel.DataAnnotations;
+using System.Data;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Windows.Input;
+using Avalonia.Collections;
+using Avalonia.Threading;
+using GreatCompany.Data.Analytics;
+using GreatCompany.Data.Models;
+using GreatCompany.Data.Models.Personnel;
+using GreatCompany.Data.Personnel;
+using NHibernate;
+using NHibernate.Linq;
+using QS.Dialog;
+using QS.DomainModel.NotifyChange;
+using QS.DomainModel.UoW;
+using QS.Navigation;
+using QS.Permissions;
+using QS.ViewModels.Dialog;
+using ReactiveUI;
+
+namespace GreatCompany.ViewModels.Analytics;
+
+public enum ProfitabilityPeriod {
+	[Display(Name = "Месяц")] Month,
+	[Display(Name = "Период")] Range,
+	[Display(Name = "За всё время")] AllTime
+}
+
+public record ProfitabilityScope(string Title, int? ProjectId = null, int? DivisionId = null,
+	IReadOnlyCollection<int>? DivisionIds = null);
+
+public record ProfitabilitySummaryRow(string Title, string Plan, string Actual);
+
+public record ProfitabilityDetailRow(string Month, string Date, string Source, string Article, string Purpose,
+	string Plan, string Actual, string Group = "", string Hours = "", string HourlyCost = "") {
+	public string DateOrMonth => Date.Length == 0 ? Month : Date;
+}
+
+public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
+	const int MinYear = 1000;
+	const int MaxYear = 9998;
+	const string DirectExpenses = "Прямые расходы";
+	const string Labor = "Трудозатраты";
+	static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+	static readonly ProfitabilityScope Company = new("Вся компания");
+
+	readonly IUnitOfWorkFactory uowFactory;
+	bool updatingScopes;
+	bool disposed;
+
+	public ProfitabilityViewModel(INavigationManager navigation, IUnitOfWorkFactory uowFactory,
+		IEntityChangeWatcher changeWatcher, ICurrentPermissionService? permissions = null) : base(navigation) {
+		if(permissions?.ValidateEntityPermission(typeof(PayrollAccrual)).CanRead == false)
+			throw new AbortCreatingPageException("Для просмотра отчёта нужен доступ к начислениям зарплаты.", "Рентабельность");
+
+		this.uowFactory = uowFactory;
+		Title = "Рентабельность";
+		PreviousMonthCommand = Command(() => ShiftMonth(-1));
+		NextMonthCommand = Command(() => ShiftMonth(1));
+		RefreshCommand = Command(() => Refresh(reloadScopes: true));
+
+		Refresh(reloadScopes: true);
+		changeWatcher.BatchSubscribeOnEntity(OnDataChanged, typeof(ActualIncome), typeof(PlannedIncome),
+			typeof(ActualExpense), typeof(PlannedExpense), typeof(TimesheetEntry), typeof(PayrollAccrual),
+			typeof(PayrollAccrualLine), typeof(Project), typeof(Division), typeof(Employee),
+			typeof(IncomeArticle), typeof(ExpenseArticle));
+	}
+
+	public static IReadOnlyList<string> Months => AnalyticsViewModelBase.Months;
+	public static IReadOnlyList<ProfitabilityPeriod> Periods { get; } = Enum.GetValues<ProfitabilityPeriod>();
+
+	IReadOnlyList<ProfitabilityScope> scopes = [Company];
+	public IReadOnlyList<ProfitabilityScope> Scopes { get => scopes; private set => SetField(ref scopes, value); }
+
+	ProfitabilityScope scope = Company;
+	public ProfitabilityScope Scope {
+		get => scope;
+		set {
+			if(!updatingScopes)
+				SetAndRefresh(ref scope, value ?? Company);
+		}
+	}
+
+	ProfitabilityPeriod period;
+	public ProfitabilityPeriod Period {
+		get => period;
+		set {
+			if(!SetField(ref period, value))
+				return;
+			OnPropertyChanged(nameof(IsSingleMonth));
+			OnPropertyChanged(nameof(IsRange));
+			OnPropertyChanged(nameof(HasMonthSelection));
+			Refresh();
+		}
+	}
+
+	public bool IsSingleMonth => Period == ProfitabilityPeriod.Month;
+	public bool IsRange => Period == ProfitabilityPeriod.Range;
+	public bool HasMonthSelection => Period != ProfitabilityPeriod.AllTime;
+
+	int fromYear = DateTime.Today.Year;
+	public int FromYear { get => fromYear; set => SetAndRefresh(ref fromYear, value); }
+	int fromMonthIndex = DateTime.Today.Month - 1;
+	public int FromMonthIndex { get => fromMonthIndex; set => SetAndRefresh(ref fromMonthIndex, value); }
+	int toYear = DateTime.Today.Year;
+	public int ToYear { get => toYear; set => SetAndRefresh(ref toYear, value); }
+	int toMonthIndex = DateTime.Today.Month - 1;
+	public int ToMonthIndex { get => toMonthIndex; set => SetAndRefresh(ref toMonthIndex, value); }
+	bool withVat;
+	public bool WithVat { get => withVat; set => SetAndRefresh(ref withVat, value); }
+
+	IReadOnlyList<ProfitabilitySummaryRow> summary = [];
+	public IReadOnlyList<ProfitabilitySummaryRow> Summary { get => summary; private set => SetField(ref summary, value); }
+	IReadOnlyList<ProfitabilityDetailRow> income = [];
+	public IReadOnlyList<ProfitabilityDetailRow> Income { get => income; private set => SetField(ref income, value); }
+	DataGridCollectionView expenses = new(Array.Empty<ProfitabilityDetailRow>());
+	public DataGridCollectionView Expenses { get => expenses; private set => SetField(ref expenses, value); }
+	string? status;
+	public string? Status { get => status; private set => SetField(ref status, value); }
+
+	public ICommand PreviousMonthCommand { get; }
+	public ICommand NextMonthCommand { get; }
+	public ICommand RefreshCommand { get; }
+
+	void ShiftMonth(int direction) {
+		if(!IsValidMonth(FromYear, FromMonthIndex))
+			return;
+		var next = new DateTime(FromYear, FromMonthIndex + 1, 1).AddMonths(direction);
+		if(next.Year is < MinYear or > MaxYear)
+			return;
+
+		SetField(ref fromYear, next.Year, nameof(FromYear));
+		SetField(ref fromMonthIndex, next.Month - 1, nameof(FromMonthIndex));
+		Refresh();
+	}
+
+	void SetAndRefresh<T>(ref T field, T value, [CallerMemberName] string propertyName = "") {
+		if(SetField(ref field, value, propertyName))
+			Refresh();
+	}
+
+	void Refresh(bool reloadScopes = false) {
+		DateTime? from = null;
+		DateTime? until = null;
+		string? periodError = null;
+		if(HasMonthSelection) {
+			if(!IsValidMonth(FromYear, FromMonthIndex) || (IsRange && !IsValidMonth(ToYear, ToMonthIndex))) {
+				periodError = "Выберите месяц и год.";
+			} else {
+				from = new DateTime(FromYear, FromMonthIndex + 1, 1);
+				var last = IsRange ? new DateTime(ToYear, ToMonthIndex + 1, 1) : from.Value;
+				if(last < from)
+					periodError = "Начало периода должно быть не позже конца.";
+				until = last.AddMonths(1);
+			}
+		}
+		if(periodError != null && !reloadScopes) {
+			ShowReport(ProfitabilityReport.Empty, periodError);
+			return;
+		}
+
+		using var uow = uowFactory.Create();
+		using var transaction = uow.Session.BeginTransaction(IsolationLevel.RepeatableRead);
+		if(reloadScopes)
+			LoadScopes(uow.Session);
+		var report = periodError == null
+			? ProfitabilityReport.Build(uow.Session, new ProfitabilityFilter(Scope.ProjectId, Scope.DivisionIds, from, until, WithVat))
+			: ProfitabilityReport.Empty;
+		transaction.Commit();
+		ShowReport(report, periodError);
+	}
+
+	void LoadScopes(ISession session) {
+		var divisions = DivisionTree.Build(session.Query<Division>().ToList());
+		var projects = session.Query<Project>().Fetch(x => x.Division).OrderBy(x => x.IsArchived)
+			.ThenBy(x => x.Name).ThenBy(x => x.Id).ToList();
+		var next = new[] { Company }
+			.Concat(divisions.Select(x => new ProfitabilityScope(
+				$"Подразделение · {new string(' ', x.Depth * 3)}{x.Division.Name}", DivisionId: x.Division.Id, DivisionIds: x.Ids)))
+			.Concat(projects.Select(x => new ProfitabilityScope(
+				$"Проект · {x.Name} ({x.Division.Name}){(x.IsArchived ? " · архивный" : "")}", ProjectId: x.Id)))
+			.ToArray();
+		var selection = next.FirstOrDefault(x => x.ProjectId == Scope.ProjectId && x.DivisionId == Scope.DivisionId) ?? Company;
+		updatingScopes = true;
+		try {
+			Scopes = next;
+			scope = selection;
+			OnPropertyChanged(nameof(Scope));
+		} finally {
+			updatingScopes = false;
+		}
+	}
+
+	void ShowReport(ProfitabilityReport report, string? periodError) {
+		var validPeriod = periodError == null;
+		Summary = [
+			new("Поступления, ₽", Money(validPeriod ? report.IncomePlan : null), Money(validPeriod ? report.IncomeActual : null)),
+			new("Учтённые расходы, ₽", Money(validPeriod ? report.ExpensePlan : null), Money(validPeriod ? report.ExpenseActual : null)),
+			new("Маржа, ₽", "—", Money(validPeriod ? report.Margin : null)),
+			new("Маржа, %", "—", report.MarginPercent is decimal percent ? percent.ToString("N1", Russian) + " %" : "—")
+		];
+		Income = report.Income.Select(x => OperationRow(x, "")).ToArray();
+		var rows = report.DirectExpenses.Select(x => OperationRow(x, DirectExpenses))
+			.Concat(report.Labor.Select(x => new ProfitabilityDetailRow(
+				CashFlowTable.MonthTitle(x.Month), "", "", x.Employee,
+				x.Actual == null ? "Нет начисления за месяц" : "", "—", Money(x.Actual), Labor,
+				TimesheetRules.FormatMinutes(x.Minutes), Money(x.HourlyCost))))
+			.ToArray();
+		var groups = new DataGridCollectionView(rows);
+		groups.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(ProfitabilityDetailRow.Group)));
+		Expenses = groups;
+		var message = periodError;
+		if(report.IsPreliminary)
+			message = "Итоги предварительные. Для части трудозатрат нет начисления зарплаты.";
+		else if(validPeriod && report.Income.Count == 0 && report.DirectExpenses.Count == 0 && report.Labor.Count == 0)
+			message = "За выбранный период операций нет.";
+		Status = message;
+	}
+
+	void OnDataChanged(EntityChangeEvent[] changes) {
+		var reloadScopes = changes.Any(x => x.EntityClass == typeof(Project) || x.EntityClass == typeof(Division));
+		Dispatcher.UIThread.Post(() => {
+			if(!disposed)
+				Refresh(reloadScopes);
+		});
+	}
+
+	public void Dispose() => disposed = true;
+
+	static ProfitabilityDetailRow OperationRow(ProfitabilityOperation row, string group) =>
+		new(CashFlowTable.MonthTitle(row.Month), row.Date.ToString("dd.MM.yyyy", Russian), row.Source, row.Article,
+			row.Purpose, Money(row.Plan), Money(row.Actual), group);
+
+	static string Money(decimal? amount) => amount?.ToString("N2", Russian) ?? "—";
+	static bool IsValidMonth(int year, int monthIndex) => year is >= MinYear and <= MaxYear && monthIndex is >= 0 and <= 11;
+
+	static ICommand Command(Action action) {
+		var command = ReactiveCommand.Create(action);
+		command.ThrownExceptions.Subscribe(RxAppExceptionHandler.Handler);
+		return command;
+	}
+}

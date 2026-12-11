@@ -132,6 +132,7 @@ public partial class MainWindow : FAAppWindow {
 		RegMenuItem<AccountsDashboardViewModel>(accountsDashboardMenuItem);
 		RegMenuItem<IncomeExpenseViewModel>(incomeExpenseMenuItem);
 		RegMenuItem<DivisionDetailsViewModel>(divisionDetailsMenuItem);
+		RegMenuItem<ProfitabilityViewModel>(profitabilityMenuItem);
 
 		RegMenuItem<AccrualTemplateJournalViewModel>(accrualTemplatesMenuItem);
 		RegMenuItem<PaymentTemplateJournalViewModel>(paymentTemplatesMenuItem);

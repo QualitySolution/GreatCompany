@@ -118,12 +118,16 @@ public sealed class WorklogsImport(ParametersService parameters, IUnitOfWorkFact
 		if(ids.Length > 0) {
 			var previous = session.Query<TimesheetEntry>().Where(e => e.Source == TimesheetTimeSource.Worklogs
 				&& e.Date >= month && e.Date < end && ids.Contains(e.Employee.Id)).ToList();
+			if(previous.Count == 0 && entries.Count == 0)
+				return (null, unlinkedUsers);
+
+			// UoW продолжает транзакцию, открытую до блокировки сотрудников, и уведомляет об изменениях после коммита.
 			foreach(var entry in previous)
-				session.Delete(entry);
+				uow.Delete(entry);
 			foreach(var entry in entries)
-				session.Save(entry);
+				uow.Save(entry, orUpdate: false);
+			uow.Commit();
 		}
-		transaction.Commit();
 		return (null, unlinkedUsers);
 	}
 }

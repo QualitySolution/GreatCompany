@@ -1,10 +1,10 @@
-using System.Globalization;
 using GreatCompany.Data.Analytics;
 using QS.DomainModel.UoW;
 using QS.Navigation;
 using QS.ViewModels.Dialog;
 using ReactiveUI;
 using ReactiveUI.Primitives;
+using static QS.Utilities.Numeric.MoneyFormatter;
 
 namespace GreatCompany.ViewModels.Analytics;
 
@@ -26,7 +26,6 @@ public record AccountCard(
 /// потом сюда добавятся прогноз по плану и кассовые разрывы
 /// </summary>
 public class AccountsDashboardViewModel : DialogViewModelBase {
-	static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 	readonly IUnitOfWorkFactory uowFactory;
 
 	public AccountsDashboardViewModel(INavigationManager navigation, IUnitOfWorkFactory uowFactory) : base(navigation) {
@@ -48,16 +47,18 @@ public class AccountsDashboardViewModel : DialogViewModelBase {
 	}
 
 	static AccountCard Card(AccountSummary summary, bool isTotal) {
-		var lastMonth = Russian.DateTimeFormat.MonthNames[DateTime.Today.AddMonths(-1).Month - 1];
+		var lastMonth = ApplicationConstants.DisplayCulture.DateTimeFormat.MonthNames[DateTime.Today.AddMonths(-1).Month - 1];
 		var change = Math.Round(summary.Change, 0);
 		return new AccountCard(
 			summary.Name,
-			Money(summary.Balance),
+			FormatWholeUnits(summary.Balance, unit: ApplicationConstants.RubleSymbol),
 			Math.Round(summary.Balance, 0, MidpointRounding.AwayFromZero) < 0,
-			(change > 0 ? "+" : "") + Money(summary.Change) + " за месяц",
+			(change > 0 ? "+" : "") + FormatWholeUnits(summary.Change, unit: ApplicationConstants.RubleSymbol) + " за месяц",
 			change > 0,
 			change < 0,
-			summary.DailyOutflow > 0 ? $"Расход за {lastMonth}: {Money(summary.DailyOutflow)} в день" : $"Расходов за {lastMonth} не было",
+			summary.DailyOutflow > 0
+				? $"Расход за {lastMonth}: {FormatWholeUnits(summary.DailyOutflow, unit: ApplicationConstants.RubleSymbol)} в день"
+				: $"Расходов за {lastMonth} не было",
 			summary.DaysLeft switch {
 				null => "Сколько хватит, оценить нельзя",
 				0 => "Денег нет",
@@ -69,8 +70,6 @@ public class AccountsDashboardViewModel : DialogViewModelBase {
 
 	/// <summary>меньше недели - пора что-то делать, подсвечиваем</summary>
 	const int CriticalDays = 7;
-
-	static string Money(decimal value) => Math.Round(value, 0, MidpointRounding.AwayFromZero).ToString("#,##0", Russian) + " ₽";
 
 	static string Plural(int number, string one, string few, string many) {
 		var n = Math.Abs(number) % 100;

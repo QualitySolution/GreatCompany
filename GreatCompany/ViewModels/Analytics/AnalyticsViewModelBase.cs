@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using GreatCompany.Data.Analytics;
 using NHibernate;
@@ -27,7 +26,7 @@ public abstract class AnalyticsViewModelBase : DialogViewModelBase {
 	}
 
 	public static IReadOnlyList<string> Months { get; } =
-		CultureInfo.GetCultureInfo("ru-RU").DateTimeFormat.MonthNames[..12];
+		ApplicationConstants.DisplayCulture.DateTimeFormat.MonthNames[..12];
 	public static IReadOnlyList<AmountFormat> AmountFormats { get; } = Enum.GetValues<AmountFormat>();
 
 	int fromMonthIndex;

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -15,7 +14,6 @@ using QS.Utilities.Enums;
 namespace GreatCompany.Views.Personnel;
 
 public partial class TimesheetView : UserControl {
-	static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 	static readonly IBrush Nonworking = new SolidColorBrush(Color.FromArgb(28, 114, 125, 145));
 	static readonly IBrush Absence = new SolidColorBrush(Color.FromArgb(49, 63, 149, 216));
 	static readonly IBrush Conflict = new SolidColorBrush(Color.FromArgb(75, 219, 142, 28));
@@ -82,7 +80,7 @@ public partial class TimesheetView : UserControl {
 		for(var i = 0; i < dates.Count; i++) {
 			var index = i;
 			var day = dates[index];
-			var header = new TextBlock { Text = day.Date.Day.ToString(Russian), TextAlignment = TextAlignment.Center };
+			var header = new TextBlock { Text = day.Date.Day.ToString(ApplicationConstants.DisplayCulture), TextAlignment = TextAlignment.Center };
 			ToolTip.SetTip(header, day.DayType?.GetEnumTitle()
 				?? (day.IsWorkingDay ? null : CalendarDayType.DayOff.GetEnumTitle()));
 			grid.Columns.Add(new DataGridTemplateColumn {

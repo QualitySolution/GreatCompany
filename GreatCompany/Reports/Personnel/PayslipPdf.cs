@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Platform;
 using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
@@ -7,11 +6,11 @@ using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
 using PdfSharp.Fonts;
 using QS.Utilities.Enums;
+using static QS.Utilities.Numeric.MoneyFormatter;
 
 namespace GreatCompany.Reports.Personnel;
 
 public static class PayslipPdf {
-	static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 	static readonly Color Accent = Color.FromRgb(10, 86, 74);
 	static readonly Color Pale = Color.FromRgb(232, 241, 238);
 
@@ -38,14 +37,14 @@ public static class PayslipPdf {
 		var employee = accrual.Employee;
 		page.AddParagraph(string.Join(" ", new[] { employee.LastName, employee.FirstName, employee.Patronymic }
 			.Where(part => !string.IsNullOrWhiteSpace(part)))).Format.Font.Bold = true;
-		page.AddParagraph(accrual.Month.ToString("MMMM yyyy", Russian));
+		page.AddParagraph(accrual.Month.ToString("MMMM yyyy", ApplicationConstants.DisplayCulture));
 		if(lines.Any(line => line.Kind == PayrollAccrualLineKind.Hourly))
-			page.AddParagraph(string.Format(Russian, "Часы табеля: {0:0.##} ч из {1:0.##} ч", accrual.Hours, accrual.NormHours));
+			page.AddParagraph(string.Format(ApplicationConstants.DisplayCulture, "Часы табеля: {0:0.##} ч из {1:0.##} ч", accrual.Hours, accrual.NormHours));
 
 		AddHeading(page, "Начисления");
 		var accrued = AddTable(page, [5, 9.2, 3.4], 2, ["Вид начисления", "Назначение", "Сумма, руб."]);
 		foreach(var line in lines)
-			AddRow(accrued, 2, [line.Kind.GetEnumTitle(), line.Description, Money(line.Amount)]);
+			AddRow(accrued, 2, [line.Kind.GetEnumTitle(), line.Description, FormatWithDecimals(line.Amount)]);
 
 		AddTotal(page, "Всего начислено", accrual.Gross, true);
 		AddTotal(page, "Официальная часть до НДФЛ", accrual.OfficialSalary);
@@ -61,9 +60,11 @@ public static class PayslipPdf {
 			var paid = AddTable(page, [2.4, 3.5, 3.9, 2.6, 2.6, 2.6], 3,
 				["Дата", "Вид выплаты", "Назначение", "На руки", "НДФЛ", "До НДФЛ"]);
 			foreach(var payment in payments)
-				AddRow(paid, 3, [payment.Date?.ToString("dd.MM.yyyy", Russian) ?? "-",
+				AddRow(paid, 3, [payment.Date?.ToString("dd.MM.yyyy", ApplicationConstants.DisplayCulture) ?? "-",
 					payment.PayrollPaymentTitle, payment.Purpose ?? "",
-					Money(payment.PayrollAmountOnHand), Money(payment.WithheldIncomeTax), Money(payment.Cost)]);
+					FormatWithDecimals(payment.PayrollAmountOnHand, nullText: "-"),
+					FormatWithDecimals(payment.WithheldIncomeTax, nullText: "-"),
+					FormatWithDecimals(payment.Cost, nullText: "-")]);
 			AddTotal(page, "Всего выплат до НДФЛ", payments.Sum(payment => payment.Cost));
 		}
 
@@ -86,8 +87,6 @@ public static class PayslipPdf {
 		renderer.PdfDocument.Save(stream, closeStream: false);
 		return stream.ToArray();
 	}
-
-	static string Money(decimal? amount) => amount?.ToString("N2", Russian) ?? "-";
 
 	static void AddHeading(Section section, string text) {
 		var heading = section.AddParagraph(text);
@@ -131,7 +130,7 @@ public static class PayslipPdf {
 		paragraph.Format.Font.Bold = bold;
 		paragraph.AddText(label);
 		paragraph.AddTab();
-		paragraph.AddText(Money(amount) + (amount.HasValue ? " руб." : ""));
+		paragraph.AddText(FormatWithDecimals(amount, unit: "руб.", nullText: "-"));
 	}
 
 	sealed class InterFontResolver : IFontResolver {

@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Avalonia.Collections;
@@ -20,6 +19,7 @@ using QS.Permissions;
 using QS.Project.Domain;
 using QS.ViewModels.Dialog;
 using ReactiveUI;
+using static QS.Utilities.Numeric.MoneyFormatter;
 
 namespace GreatCompany.ViewModels.Analytics;
 
@@ -49,7 +49,6 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 	const int MaxYear = 9998;
 	const string DirectExpenses = "Прямые расходы";
 	const string Labor = "Трудозатраты";
-	static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 	static readonly ProfitabilityScope Company = new("Вся компания");
 
 	readonly IUnitOfWorkFactory uowFactory;
@@ -208,17 +207,19 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 	void ShowReport(ProfitabilityReport report, string? periodError) {
 		var validPeriod = periodError == null;
 		Summary = [
-			new("Поступления, ₽", Money(validPeriod ? report.IncomePlan : null), Money(validPeriod ? report.IncomeActual : null)),
-			new("Учтённые расходы, ₽", Money(validPeriod ? report.ExpensePlan : null), Money(validPeriod ? report.ExpenseActual : null)),
-			new("Маржа, ₽", "—", Money(validPeriod ? report.Margin : null)),
-			new("Маржа, %", "—", report.MarginPercent is decimal percent ? percent.ToString("N1", Russian) + " %" : "—")
+			new("Поступления, ₽", FormatWholeUnits(validPeriod ? report.IncomePlan : null),
+				FormatWholeUnits(validPeriod ? report.IncomeActual : null)),
+			new("Учтённые расходы, ₽", FormatWholeUnits(validPeriod ? report.ExpensePlan : null),
+				FormatWholeUnits(validPeriod ? report.ExpenseActual : null)),
+			new("Маржа, ₽", "—", FormatWholeUnits(validPeriod ? report.Margin : null)),
+			new("Маржа, %", "—", report.MarginPercent is decimal percent ? percent.ToString("N1", ApplicationConstants.DisplayCulture) + " %" : "—")
 		];
 		Income = report.Income.Select(IncomeRow).ToArray();
 		var rows = report.DirectExpenses.Select(x => OperationRow(x, DirectExpenses))
 			.Concat(report.Labor.Select(x => new ProfitabilityDetailRow(
 				CashFlowTable.MonthTitle(x.Month), "", "", x.Employee,
-				x.Actual == null ? "Нет начисления за месяц" : "", "—", Money(x.Actual), Labor,
-				TimesheetRules.FormatMinutes(x.Minutes), Money(x.HourlyCost))))
+				x.Actual == null ? "Нет начисления за месяц" : "", "—", FormatWholeUnits(x.Actual), Labor,
+				TimesheetRules.FormatMinutes(x.Minutes), FormatWholeUnits(x.HourlyCost))))
 			.ToArray();
 		var groups = new DataGridCollectionView(rows);
 		groups.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(ProfitabilityDetailRow.Group)));
@@ -248,18 +249,17 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 		else if(row.PlanId != null && row.Payments.Count == 1 && row.Payments[0].Date != row.Date)
 			date = $"{date} / {FormatDate(row.Payments[0].Date)}";
 
-		var payments = row.Payments.Select(x =>
-			new ProfitabilityPaymentRow(x.Id, $"{FormatDate(x.Date)} · {Money(x.Amount)} ₽ · {x.Purpose}")).ToArray();
+		var payments = row.Payments.Select(x => new ProfitabilityPaymentRow(x.Id,
+			$"{FormatDate(x.Date)} · {FormatWholeUnits(x.Amount, unit: ApplicationConstants.RubleSymbol)} · {x.Purpose}")).ToArray();
 		return new ProfitabilityIncomeRow(CashFlowTable.MonthTitle(row.Month), date, row.Source, row.Article,
-			row.Purpose, Money(row.Plan), Money(row.Actual), row.PlanId, payments);
+			row.Purpose, FormatWholeUnits(row.Plan), FormatWholeUnits(row.Actual), row.PlanId, payments);
 	}
 
 	static ProfitabilityDetailRow OperationRow(ProfitabilityOperation row, string group) =>
 		new(CashFlowTable.MonthTitle(row.Month), FormatDate(row.Date), row.Source, row.Article,
-			row.Purpose, Money(row.Plan), Money(row.Actual), group);
+			row.Purpose, FormatWholeUnits(row.Plan), FormatWholeUnits(row.Actual), group);
 
-	static string FormatDate(DateTime date) => date.ToString("dd.MM.yyyy", Russian);
-	static string Money(decimal? amount) => amount?.ToString("N2", Russian) ?? "—";
+	static string FormatDate(DateTime date) => date.ToString("dd.MM.yyyy", ApplicationConstants.DisplayCulture);
 	static bool IsValidMonth(int year, int monthIndex) => year is >= MinYear and <= MaxYear && monthIndex is >= 0 and <= 11;
 
 	static ICommand Command(Action action) {

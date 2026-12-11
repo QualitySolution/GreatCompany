@@ -1,4 +1,3 @@
-using System.Globalization;
 using GreatCompany.Data.Planning;
 using QS.Dialog;
 using QS.DomainModel.UoW;
@@ -37,7 +36,7 @@ public class FillPlansViewModel : WindowDialogViewModelBase {
 	}
 
 	public static IReadOnlyList<string> Months { get; } =
-		CultureInfo.GetCultureInfo("ru-RU").DateTimeFormat.MonthNames[..12];
+		ApplicationConstants.DisplayCulture.DateTimeFormat.MonthNames[..12];
 
 	int monthIndex;
 	public int MonthIndex { get => monthIndex; set => SetField(ref monthIndex, value); }

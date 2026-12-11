@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using System.Globalization;
 using GreatCompany.Data.Models;
 using NHibernate;
 using NHibernate.Linq;
@@ -151,11 +150,9 @@ public record CashFlowTable(IReadOnlyList<string> Columns, IReadOnlyList<CashFlo
 			: names.GetValueOrDefault(id, $"№{id}");
 	}
 
-	static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
-
 	/// <summary>«Сентябрь 2026»</summary>
 	internal static string MonthTitle(DateTime month) {
-		var name = Russian.DateTimeFormat.MonthNames[month.Month - 1];
-		return $"{char.ToUpper(name[0], Russian)}{name[1..]} {month.Year}";
+		var name = ApplicationConstants.DisplayCulture.DateTimeFormat.MonthNames[month.Month - 1];
+		return $"{char.ToUpper(name[0], ApplicationConstants.DisplayCulture)}{name[1..]} {month.Year}";
 	}
 }

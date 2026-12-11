@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -6,6 +5,7 @@ using Avalonia.Data.Converters;
 using Avalonia.Media;
 using GreatCompany.Data.Analytics;
 using GreatCompany.ViewModels.Analytics;
+using QS.Utilities.Numeric;
 
 namespace GreatCompany.Views.Analytics;
 
@@ -22,8 +22,6 @@ public partial class AnalyticsGrid : UserControl {
 	public CashFlowTable? Table { get => GetValue(TableProperty); set => SetValue(TableProperty, value); }
 	public AmountFormat AmountFormat { get => GetValue(AmountFormatProperty); set => SetValue(AmountFormatProperty, value); }
 
-	static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
-
 	public AnalyticsGrid() {
 		InitializeComponent();
 		grid.LoadingRow += (_, e) =>
@@ -39,7 +37,11 @@ public partial class AnalyticsGrid : UserControl {
 	void Rebuild() {
 		var table = Table ?? CashFlowTable.Empty;
 		var format = AmountFormat;
-		var converter = new FuncValueConverter<decimal, string>(value => FormatMoney(value, format));
+		var converter = new FuncValueConverter<decimal, string>(value => format switch {
+			AmountFormat.Rubles => MoneyFormatter.FormatWholeUnits(value, hideZero: true),
+			AmountFormat.Thousands => MoneyFormatter.FormatThousands(value, hideZero: true),
+			_ => MoneyFormatter.FormatWithDecimals(value, hideZero: true),
+		});
 
 		grid.ItemsSource = null;
 		grid.Columns.Clear();
@@ -55,11 +57,4 @@ public partial class AnalyticsGrid : UserControl {
 			});
 		grid.ItemsSource = table.Rows;
 	}
-
-	/// <summary>сама сумма не меняется, округляется только текст. Ноль не показываем, иначе таблица рябит нулями</summary>
-	static string FormatMoney(decimal value, AmountFormat format) => format switch {
-		AmountFormat.Rubles => Math.Round(value, 0, MidpointRounding.AwayFromZero).ToString("#,##0;-#,##0;''", Russian),
-		AmountFormat.Thousands => Math.Round(value / 1000m, 0, MidpointRounding.AwayFromZero).ToString("#,##0;-#,##0;''", Russian),
-		_ => value.ToString("#,##0.00;-#,##0.00;''", Russian),
-	};
 }

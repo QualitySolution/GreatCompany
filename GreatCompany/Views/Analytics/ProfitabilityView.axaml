@@ -93,16 +93,17 @@
         <Grid RowDefinitions="2*,8,3*">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="Поступления" FontWeight="SemiBold" Margin="0,0,0,4" />
-                <DataGrid ItemsSource="{Binding Income}" IsReadOnly="True" AutoGenerateColumns="False"
+                <DataGrid ItemsSource="{Binding Income}" DoubleTapped="OpenIncome" ContextRequested="OpenIncomeContextMenu"
+                          IsReadOnly="True" AutoGenerateColumns="False"
                           CanUserSortColumns="False" CanUserResizeColumns="True" GridLinesVisibility="Horizontal">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Месяц отчёта" Width="125" Binding="{CompiledBinding Month, DataType=vm:ProfitabilityDetailRow}" />
-                        <DataGridTextColumn Header="Дата операции" Width="120" Binding="{CompiledBinding Date, DataType=vm:ProfitabilityDetailRow}" />
-                        <DataGridTextColumn Header="Проект / подразделение" Width="155" Binding="{CompiledBinding Source, DataType=vm:ProfitabilityDetailRow}" />
-                        <DataGridTextColumn Header="Статья" Width="135" Binding="{CompiledBinding Article, DataType=vm:ProfitabilityDetailRow}" />
-                        <DataGridTextColumn Header="Назначение" Width="*" MinWidth="115" Binding="{CompiledBinding Purpose, DataType=vm:ProfitabilityDetailRow}" />
-                        <DataGridTextColumn Header="План, ₽" Width="105" CellStyleClasses="number" Binding="{CompiledBinding Plan, DataType=vm:ProfitabilityDetailRow}" />
-                        <DataGridTextColumn Header="Факт, ₽" Width="105" CellStyleClasses="number" Binding="{CompiledBinding Actual, DataType=vm:ProfitabilityDetailRow}" />
+                        <DataGridTextColumn Header="Месяц отчёта" Width="125" Binding="{CompiledBinding Month, DataType=vm:ProfitabilityIncomeRow}" />
+                        <DataGridTextColumn Header="Дата плана / оплаты" Width="190" Binding="{CompiledBinding Date, DataType=vm:ProfitabilityIncomeRow}" />
+                        <DataGridTextColumn Header="Проект / подразделение" Width="155" Binding="{CompiledBinding Source, DataType=vm:ProfitabilityIncomeRow}" />
+                        <DataGridTextColumn Header="Статья" Width="135" Binding="{CompiledBinding Article, DataType=vm:ProfitabilityIncomeRow}" />
+                        <DataGridTextColumn Header="Назначение" Width="*" MinWidth="115" Binding="{CompiledBinding Purpose, DataType=vm:ProfitabilityIncomeRow}" />
+                        <DataGridTextColumn Header="План, ₽" Width="105" CellStyleClasses="number income-plan" Binding="{CompiledBinding Plan, DataType=vm:ProfitabilityIncomeRow}" />
+                        <DataGridTextColumn Header="Факт, ₽" Width="105" CellStyleClasses="number income-actual" Binding="{CompiledBinding Actual, DataType=vm:ProfitabilityIncomeRow}" />
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>

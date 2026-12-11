@@ -9,6 +9,7 @@ using GreatCompany.Data.Analytics;
 using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using GreatCompany.Data.Personnel;
+using GreatCompany.ViewModels.CashFlow;
 using NHibernate;
 using NHibernate.Linq;
 using QS.Dialog;
@@ -16,6 +17,7 @@ using QS.DomainModel.NotifyChange;
 using QS.DomainModel.UoW;
 using QS.Navigation;
 using QS.Permissions;
+using QS.Project.Domain;
 using QS.ViewModels.Dialog;
 using ReactiveUI;
 
@@ -31,6 +33,11 @@ public record ProfitabilityScope(string Title, int? ProjectId = null, int? Divis
 	IReadOnlyCollection<int>? DivisionIds = null);
 
 public record ProfitabilitySummaryRow(string Title, string Plan, string Actual);
+
+public record ProfitabilityPaymentRow(int Id, string Title);
+
+public record ProfitabilityIncomeRow(string Month, string Date, string Source, string Article, string Purpose,
+	string Plan, string Actual, int? PlanId, IReadOnlyList<ProfitabilityPaymentRow> Payments);
 
 public record ProfitabilityDetailRow(string Month, string Date, string Source, string Article, string Purpose,
 	string Plan, string Actual, string Group = "", string Hours = "", string HourlyCost = "") {
@@ -112,8 +119,8 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 
 	IReadOnlyList<ProfitabilitySummaryRow> summary = [];
 	public IReadOnlyList<ProfitabilitySummaryRow> Summary { get => summary; private set => SetField(ref summary, value); }
-	IReadOnlyList<ProfitabilityDetailRow> income = [];
-	public IReadOnlyList<ProfitabilityDetailRow> Income { get => income; private set => SetField(ref income, value); }
+	IReadOnlyList<ProfitabilityIncomeRow> income = [];
+	public IReadOnlyList<ProfitabilityIncomeRow> Income { get => income; private set => SetField(ref income, value); }
 	DataGridCollectionView expenses = new(Array.Empty<ProfitabilityDetailRow>());
 	public DataGridCollectionView Expenses { get => expenses; private set => SetField(ref expenses, value); }
 	string? status;
@@ -122,6 +129,12 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 	public ICommand PreviousMonthCommand { get; }
 	public ICommand NextMonthCommand { get; }
 	public ICommand RefreshCommand { get; }
+
+	public void OpenPlannedIncome(int id) =>
+		NavigationManager.OpenViewModel<PlannedIncomeViewModel, IEntityUoWBuilder>(this, EntityUoWBuilder.ForOpen(id), OpenPageOptions.AsSlave);
+
+	public void OpenActualIncome(int id) =>
+		NavigationManager.OpenViewModel<ActualIncomeViewModel, IEntityUoWBuilder>(this, EntityUoWBuilder.ForOpen(id), OpenPageOptions.AsSlave);
 
 	void ShiftMonth(int direction) {
 		if(!IsValidMonth(FromYear, FromMonthIndex))
@@ -200,7 +213,7 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 			new("Маржа, ₽", "—", Money(validPeriod ? report.Margin : null)),
 			new("Маржа, %", "—", report.MarginPercent is decimal percent ? percent.ToString("N1", Russian) + " %" : "—")
 		];
-		Income = report.Income.Select(x => OperationRow(x, "")).ToArray();
+		Income = report.Income.Select(IncomeRow).ToArray();
 		var rows = report.DirectExpenses.Select(x => OperationRow(x, DirectExpenses))
 			.Concat(report.Labor.Select(x => new ProfitabilityDetailRow(
 				CashFlowTable.MonthTitle(x.Month), "", "", x.Employee,
@@ -228,10 +241,24 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 
 	public void Dispose() => disposed = true;
 
+	static ProfitabilityIncomeRow IncomeRow(ProfitabilityIncome row) {
+		var date = FormatDate(row.Date);
+		if(row.Payments.Count > 1)
+			date = $"{date} · платежи ({row.Payments.Count})";
+		else if(row.PlanId != null && row.Payments.Count == 1 && row.Payments[0].Date != row.Date)
+			date = $"{date} / {FormatDate(row.Payments[0].Date)}";
+
+		var payments = row.Payments.Select(x =>
+			new ProfitabilityPaymentRow(x.Id, $"{FormatDate(x.Date)} · {Money(x.Amount)} ₽ · {x.Purpose}")).ToArray();
+		return new ProfitabilityIncomeRow(CashFlowTable.MonthTitle(row.Month), date, row.Source, row.Article,
+			row.Purpose, Money(row.Plan), Money(row.Actual), row.PlanId, payments);
+	}
+
 	static ProfitabilityDetailRow OperationRow(ProfitabilityOperation row, string group) =>
-		new(CashFlowTable.MonthTitle(row.Month), row.Date.ToString("dd.MM.yyyy", Russian), row.Source, row.Article,
+		new(CashFlowTable.MonthTitle(row.Month), FormatDate(row.Date), row.Source, row.Article,
 			row.Purpose, Money(row.Plan), Money(row.Actual), group);
 
+	static string FormatDate(DateTime date) => date.ToString("dd.MM.yyyy", Russian);
 	static string Money(decimal? amount) => amount?.ToString("N2", Russian) ?? "—";
 	static bool IsValidMonth(int year, int monthIndex) => year is >= MinYear and <= MaxYear && monthIndex is >= 0 and <= 11;
 

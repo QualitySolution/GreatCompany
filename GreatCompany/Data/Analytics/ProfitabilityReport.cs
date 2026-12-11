@@ -11,9 +11,16 @@ public record ProfitabilityFilter(int? ProjectId, IReadOnlyCollection<int>? Divi
 public record ProfitabilityOperation(DateTime Date, DateTime Month, string Source, string Article, string Purpose,
 	decimal? Plan, decimal? Actual);
 
+public record ProfitabilityPayment(int Id, DateTime Date, string Purpose, decimal Amount);
+
+public record ProfitabilityIncome(DateTime Month, DateTime Date, string Source, string Article, string Purpose,
+	int? PlanId, decimal? Plan, IReadOnlyList<ProfitabilityPayment> Payments) {
+	public decimal? Actual => Payments.Count == 0 ? null : Payments.Sum(payment => payment.Amount);
+}
+
 public record ProfitabilityLabor(DateTime Month, string Employee, int Minutes, decimal? HourlyCost, decimal? Actual);
 
-public record ProfitabilityReport(IReadOnlyList<ProfitabilityOperation> Income,
+public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 	IReadOnlyList<ProfitabilityOperation> DirectExpenses, IReadOnlyList<ProfitabilityLabor> Labor) {
 	public static ProfitabilityReport Empty { get; } = new([], [], []);
 
@@ -31,11 +38,19 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityOperation> Income,
 		var plannedInPeriod = session.Query<PlannedIncome>()
 			.Where(x => x.Date != null && (from == null || x.Date >= from) && (until == null || x.Date < until));
 		var plannedIncomeIds = plannedInPeriod.Select(x => x.Id);
-		var income = LoadIncome(plannedInPeriod, false)
-			.Concat(LoadIncome(session.Query<ActualIncome>().Where(x => x.Date != null
-				&& (plannedIncomeIds.Contains(x.PlannedIncome!.Id) || (x.PlannedIncome == null
-					&& (from == null || x.Date >= from) && (until == null || x.Date < until))))
-				.Fetch(x => x.PlannedIncome), true))
+		var plans = LoadIncome(plannedInPeriod);
+		var planIds = plans.Select(x => x.Id).ToHashSet();
+		var payments = LoadIncome(session.Query<ActualIncome>().Where(x => x.Date != null
+			&& (plannedIncomeIds.Contains(x.PlannedIncome!.Id) || (x.PlannedIncome == null
+				&& (from == null || x.Date >= from) && (until == null || x.Date < until))))
+			.Fetch(x => x.PlannedIncome))
+			.OrderBy(x => x.Date).ThenBy(x => x.Id).ToLookup(x => x.PlannedIncome?.Id);
+
+		// Отбор по проекту и подразделению применяется к каждому документу по его реквизитам.
+		var income = plans.Select(plan => IncomeRow(plan, plan, payments[plan.Id]))
+			.Concat(payments.Where(group => group.Key is int planId && !planIds.Contains(planId))
+				.Select(group => IncomeRow(group.First(), null, group)))
+			.Concat(payments[null].Select(payment => IncomeRow(payment, null, [payment])))
 			.OrderBy(x => x.Month).ThenBy(x => x.Date).ThenBy(x => x.Purpose).ToArray();
 
 		var expenses = LoadExpenses(session.Query<PlannedExpense>()
@@ -47,19 +62,21 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityOperation> Income,
 
 		return new ProfitabilityReport(income, expenses, LoadLabor(session, filter));
 
-		IEnumerable<ProfitabilityOperation> LoadIncome<T>(IQueryable<T> query, bool actual) where T : IncomeOperationBase {
+		List<T> LoadIncome<T>(IQueryable<T> query) where T : IncomeOperationBase {
 			if(filter.ProjectId is int projectId)
 				query = query.Where(x => x.Project!.Id == projectId);
 			else if(filter.DivisionIds is { } ids)
 				query = query.Where(x => ids.Contains(x.Division.Id));
 
-			var rows = query.Fetch(x => x.Project).Fetch(x => x.Division).Fetch(x => x.IncomeArticle).ToList();
-			foreach(var row in rows) {
-				var date = row.Date!.Value;
-				var month = Month((row as ActualIncome)?.PlannedIncome?.Date ?? date);
-				yield return Operation(date, month, row.Project, row.Division, row.IncomeArticle.Name,
-					row.Purpose, row.Cost, row.Vat, actual);
-			}
+			return query.Fetch(x => x.Project).Fetch(x => x.Division).Fetch(x => x.IncomeArticle).ToList();
+		}
+
+		ProfitabilityIncome IncomeRow(IncomeOperationBase document, PlannedIncome? plan, IEnumerable<ActualIncome> actuals) {
+			var date = document.Date!.Value;
+			var month = Month((document as ActualIncome)?.PlannedIncome?.Date ?? date);
+			var actualPayments = actuals.Select(x => new ProfitabilityPayment(x.Id, x.Date!.Value, x.Purpose, Amount(x.Cost, x.Vat))).ToArray();
+			return new ProfitabilityIncome(month, date, document.Project?.Name ?? document.Division.Name,
+				document.IncomeArticle.Name, document.Purpose, plan?.Id, plan == null ? null : Amount(plan.Cost, plan.Vat), actualPayments);
 		}
 
 		IEnumerable<ProfitabilityOperation> LoadExpenses<T>(IQueryable<T> query, bool actual) where T : ExpenseOperationBase {
@@ -71,17 +88,13 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityOperation> Income,
 			var rows = query.Fetch(x => x.Project).Fetch(x => x.Division).Fetch(x => x.ExpenseArticle).ToList();
 			foreach(var row in rows) {
 				var date = row.Date!.Value;
-				yield return Operation(date, Month(date), row.Project, row.Division, row.ExpenseArticle.Name,
-					row.Purpose, row.Cost, row.Vat, actual);
+				var amount = Amount(row.Cost, row.Vat);
+				yield return new ProfitabilityOperation(date, Month(date), row.Project?.Name ?? row.Division.Name,
+					row.ExpenseArticle.Name, row.Purpose, actual ? null : amount, actual ? amount : null);
 			}
 		}
 
-		ProfitabilityOperation Operation(DateTime date, DateTime month, Project? project, Division division,
-			string article, string purpose, decimal? cost, decimal? vat, bool actual) {
-			var amount = (cost ?? 0) - (filter.WithVat ? 0 : vat ?? 0);
-			return new ProfitabilityOperation(date, month, project?.Name ?? division.Name, article, purpose,
-				actual ? null : amount, actual ? amount : null);
-		}
+		decimal Amount(decimal? cost, decimal? vat) => (cost ?? 0) - (filter.WithVat ? 0 : vat ?? 0);
 	}
 
 	static IReadOnlyList<ProfitabilityLabor> LoadLabor(ISession session, ProfitabilityFilter filter) {

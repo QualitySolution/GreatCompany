@@ -40,8 +40,10 @@ public record ProfitabilityIncomeRow(string Month, string Date, string Source, s
 	string Plan, string Actual, int? PlanId, IReadOnlyList<ProfitabilityPaymentRow> Payments);
 
 public record ProfitabilityDetailRow(string Month, string Date, string Source, string Article, string Purpose,
-	string Plan, string Actual, string Group = "", string Hours = "", string HourlyCost = "") {
+	decimal? PlanAmount, decimal? ActualAmount, string Group = "", string Hours = "", string HourlyCost = "") {
 	public string DateOrMonth => Date.Length == 0 ? Month : Date;
+	public string Plan => FormatWholeUnits(PlanAmount);
+	public string Actual => FormatWholeUnits(ActualAmount);
 }
 
 public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
@@ -222,12 +224,21 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 		var rows = report.DirectExpenses.OrderByDescending(x => x.HasProject).Select(OperationRow)
 			.Concat(report.Labor.Select(x => new ProfitabilityDetailRow(
 				CashFlowTable.MonthTitle(x.Month), "", "", x.Employee,
-				x.Actual == null ? "Нет начисления за месяц" : "", "—", FormatWholeUnits(x.Actual), Labor,
+				x.Actual == null ? "Нет начисления за месяц" : "", null, x.Actual, Labor,
 				TimesheetRules.FormatMinutes(x.Minutes), FormatWholeUnits(x.HourlyCost))))
 			.Concat(report.AllocatedExpenses.Select(x => new ProfitabilityDetailRow(
 				CashFlowTable.MonthTitle(x.Month), "", x.Division, x.Article,
 				$"Доля проекта {x.Share.ToString("0.## %", ApplicationConstants.DisplayCulture)}",
-				"—", FormatWholeUnits(x.Actual), AllocatedDivisionExpenses)))
+				null, x.Actual, AllocatedDivisionExpenses)))
+			.GroupBy(x => x.Group)
+			.SelectMany(group => {
+				var title = group.Key;
+				if(group.Any(x => x.PlanAmount.HasValue))
+					title += $" · План {FormatGroupAmount(group.Sum(x => x.PlanAmount), report.ExpensePlan)}";
+				var actual = group.Any(x => x.ActualAmount.HasValue) ? group.Sum(x => x.ActualAmount) : null;
+				title += $" · Факт {FormatGroupAmount(actual, report.ExpenseActual)}";
+				return group.Select(row => row with { Group = title });
+			})
 			.ToArray();
 		var groups = new DataGridCollectionView(rows);
 		groups.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(ProfitabilityDetailRow.Group)));
@@ -268,8 +279,15 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 
 	static ProfitabilityDetailRow OperationRow(ProfitabilityOperation row) =>
 		new(CashFlowTable.MonthTitle(row.Month), FormatDate(row.Date), row.Source, row.Article,
-			row.Purpose, FormatWholeUnits(row.Plan), FormatWholeUnits(row.Actual),
+			row.Purpose, row.Plan, row.Actual,
 			row.HasProject ? DirectProjectExpenses : DirectDivisionExpenses);
+
+	static string FormatGroupAmount(decimal? amount, decimal total) {
+		var formatted = FormatWholeUnits(amount, unit: ApplicationConstants.RubleSymbol);
+		return amount.HasValue && total != 0
+			? $"{formatted} ({(amount.Value / total).ToString("0.# %", ApplicationConstants.DisplayCulture)})"
+			: formatted;
+	}
 
 	static string FormatDate(DateTime date) => date.ToString("dd.MM.yyyy", ApplicationConstants.DisplayCulture);
 	static bool IsValidMonth(int year, int monthIndex) => year is >= MinYear and <= MaxYear && monthIndex is >= 0 and <= 11;

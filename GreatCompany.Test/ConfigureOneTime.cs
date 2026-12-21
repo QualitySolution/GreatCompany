@@ -2,7 +2,6 @@ using FluentNHibernate.Cfg;
 using FluentNHibernate.Cfg.Db;
 using GreatCompany.Data;
 using GreatCompany.Data.Mappings;
-using NHibernate.Cfg;
 using QS.Deletion.Configuration;
 using QS.Project.HibernateMapping;
 
@@ -13,13 +12,15 @@ public static class ConfigureOneTime {
     private static DeleteConfiguration deletion;
 
     public static NHibernate.Cfg.Configuration GetConfigureNh() {
-        if(configuration == null) {
-            configuration = Fluently.Configure().Database(SQLiteConfiguration.Standard.InMemory())
-                .Mappings(m => m.FluentMappings.AddFromAssemblyOf<UserBaseMap>())
-                .BuildConfiguration();
-            EntityAutoMapping.CreateModel().Configure(configuration);
-        }
-        return configuration;
+        return configuration ??= BuildNhConfiguration(SQLiteConfiguration.Standard.InMemory());
+    }
+
+    internal static NHibernate.Cfg.Configuration BuildNhConfiguration(IPersistenceConfigurer database) {
+        var config = Fluently.Configure().Database(database)
+            .Mappings(m => m.FluentMappings.AddFromAssemblyOf<UserBaseMap>())
+            .BuildConfiguration();
+        EntityAutoMapping.CreateModel().Configure(config);
+        return config;
     }
 
     public static DeleteConfiguration GetConfigureDeletion() {

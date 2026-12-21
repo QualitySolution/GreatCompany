@@ -83,7 +83,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="В расходах учтены прямые операции и трудозатраты."
+                    <TextBlock Text="{Binding ExpenseSummary}"
                                Foreground="{DynamicResource QsBrushTextSecondary}" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                FontWeight="SemiBold" TextWrapping="Wrap" />

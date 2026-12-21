@@ -27,6 +27,7 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 		model.Override<Account>(map => map.Map(x => x.TaxRegime)
 			.CustomType<TaxRegimeType>()
 			.CustomSqlType(EnumColumnType<TaxRegime>().ToLowerInvariant()));
+		model.Override<Project>(map => map.Map(x => x.Kind).CustomSqlType(EnumColumnType<ProjectKind>()).Not.Nullable());
 		model.Override<Employee>(map => {
 			map.Map(x => x.LastName).Not.Nullable();
 			map.Map(x => x.FirstName).Not.Nullable();

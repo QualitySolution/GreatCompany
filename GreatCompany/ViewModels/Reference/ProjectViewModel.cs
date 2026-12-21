@@ -15,12 +15,25 @@ public class ProjectViewModel : CardViewModelBase<Project> {
 			.UseViewModelDialog<DivisionViewModel>()
 			.Finish();
 
+		CostAllocationDivisionEntry = builder.ForProperty(x => x.CostAllocationDivision)
+			.UseViewModelJournalAndAutocompleter<DivisionJournalViewModel>()
+			.UseViewModelDialog<DivisionViewModel>()
+			.Finish();
+
 		ParentProjectEntry = builder.ForProperty(x => x.ParentProject)
 			.UseViewModelJournalAndAutocompleter<ProjectJournalViewModel>()
 			.UseViewModelDialog<ProjectViewModel>()
 			.Finish();
+
+		Entity.PropertyChanged += (_, e) => {
+			if(e.PropertyName == nameof(Project.Kind))
+				OnPropertyChanged(nameof(IsInternal));
+		};
 	}
 
+	public static IReadOnlyList<ProjectKind> ProjectKinds { get; } = Enum.GetValues<ProjectKind>();
+	public bool IsInternal => Entity.Kind == ProjectKind.Internal;
 	public IEntityEntryViewModel DivisionEntry { get; }
+	public IEntityEntryViewModel CostAllocationDivisionEntry { get; }
 	public IEntityEntryViewModel ParentProjectEntry { get; }
 }

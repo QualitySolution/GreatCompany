@@ -13,4 +13,7 @@
     <ProjectReference Include="../GreatCompany/GreatCompany.csproj" />
     <ProjectReference Include="../QSProjects/QS.Testing/QS.Testing.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../Base/great_company.sql" Link="Base/great_company.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:GreatCompany.ViewModels.Reference"
+             xmlns:models="clr-namespace:GreatCompany.Data.Models"
+             xmlns:converters="clr-namespace:QS.Project.Converters;assembly=QS.Project.Avalonia"
              xmlns:views="clr-namespace:GreatCompany.Views"
              xmlns:widgets="clr-namespace:QS.Views.Control;assembly=QS.Project.Avalonia"
              x:Class="GreatCompany.Views.Reference.ProjectView"
@@ -19,6 +21,16 @@
                 <TextBox Text="{Binding Entity.Name}" />
                 <TextBlock Text="Подразделение" />
                 <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
+                <TextBlock Text="Тип проекта" />
+                <ComboBox ItemsSource="{x:Static vm:ProjectViewModel.ProjectKinds}" SelectedItem="{Binding Entity.Kind}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:ProjectKind">
+                            <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Text="Отнести расходы на" IsVisible="{Binding IsInternal}" />
+                <widgets:EntityEntryView ViewModel="{Binding CostAllocationDivisionEntry}" IsVisible="{Binding IsInternal}" />
                 <TextBlock Text="Родительский проект" />
                 <widgets:EntityEntryView ViewModel="{Binding ParentProjectEntry}" />
             </StackPanel>

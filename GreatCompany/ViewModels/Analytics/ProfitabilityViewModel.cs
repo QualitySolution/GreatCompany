@@ -47,8 +47,10 @@ public record ProfitabilityDetailRow(string Month, string Date, string Source, s
 public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 	const int MinYear = 1000;
 	const int MaxYear = 9998;
-	const string DirectExpenses = "Прямые расходы";
+	const string DirectProjectExpenses = "Прямые расходы проекта";
+	const string DirectDivisionExpenses = "Прямые расходы подразделения";
 	const string Labor = "Трудозатраты";
+	const string AllocatedDivisionExpenses = "Распределённые расходы подразделений";
 	static readonly ProfitabilityScope Company = new("Вся компания");
 
 	readonly IUnitOfWorkFactory uowFactory;
@@ -122,6 +124,8 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 	public IReadOnlyList<ProfitabilityIncomeRow> Income { get => income; private set => SetField(ref income, value); }
 	DataGridCollectionView expenses = new(Array.Empty<ProfitabilityDetailRow>());
 	public DataGridCollectionView Expenses { get => expenses; private set => SetField(ref expenses, value); }
+	string expenseSummary = "В расходах учтены прямые операции и трудозатраты.";
+	public string ExpenseSummary { get => expenseSummary; private set => SetField(ref expenseSummary, value); }
 	string? status;
 	public string? Status { get => status; private set => SetField(ref status, value); }
 
@@ -215,19 +219,26 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 			new("Маржа, %", "—", report.MarginPercent is decimal percent ? percent.ToString("N1", ApplicationConstants.DisplayCulture) + " %" : "—")
 		];
 		Income = report.Income.Select(IncomeRow).ToArray();
-		var rows = report.DirectExpenses.Select(x => OperationRow(x, DirectExpenses))
+		var rows = report.DirectExpenses.OrderByDescending(x => x.HasProject).Select(OperationRow)
 			.Concat(report.Labor.Select(x => new ProfitabilityDetailRow(
 				CashFlowTable.MonthTitle(x.Month), "", "", x.Employee,
 				x.Actual == null ? "Нет начисления за месяц" : "", "—", FormatWholeUnits(x.Actual), Labor,
 				TimesheetRules.FormatMinutes(x.Minutes), FormatWholeUnits(x.HourlyCost))))
+			.Concat(report.AllocatedExpenses.Select(x => new ProfitabilityDetailRow(
+				CashFlowTable.MonthTitle(x.Month), "", x.Division, x.Article,
+				$"Доля проекта {x.Share.ToString("0.## %", ApplicationConstants.DisplayCulture)}",
+				"—", FormatWholeUnits(x.Actual), AllocatedDivisionExpenses)))
 			.ToArray();
 		var groups = new DataGridCollectionView(rows);
 		groups.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(ProfitabilityDetailRow.Group)));
 		Expenses = groups;
+		ExpenseSummary = report.AllocatedExpenses.Count > 0
+			? "В расходах учтены прямые операции, трудозатраты и доли расходов подразделений."
+			: "В расходах учтены прямые операции и трудозатраты.";
 		var message = periodError;
 		if(report.IsPreliminary)
 			message = "Итоги предварительные. Для части трудозатрат нет начисления зарплаты.";
-		else if(validPeriod && report.Income.Count == 0 && report.DirectExpenses.Count == 0 && report.Labor.Count == 0)
+		else if(validPeriod && report.Income.Count == 0 && rows.Length == 0)
 			message = "За выбранный период операций нет.";
 		Status = message;
 	}
@@ -255,9 +266,10 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 			row.Purpose, FormatWholeUnits(row.Plan), FormatWholeUnits(row.Actual), row.PlanId, payments);
 	}
 
-	static ProfitabilityDetailRow OperationRow(ProfitabilityOperation row, string group) =>
+	static ProfitabilityDetailRow OperationRow(ProfitabilityOperation row) =>
 		new(CashFlowTable.MonthTitle(row.Month), FormatDate(row.Date), row.Source, row.Article,
-			row.Purpose, FormatWholeUnits(row.Plan), FormatWholeUnits(row.Actual), group);
+			row.Purpose, FormatWholeUnits(row.Plan), FormatWholeUnits(row.Actual),
+			row.HasProject ? DirectProjectExpenses : DirectDivisionExpenses);
 
 	static string FormatDate(DateTime date) => date.ToString("dd.MM.yyyy", ApplicationConstants.DisplayCulture);
 	static bool IsValidMonth(int year, int monthIndex) => year is >= MinYear and <= MaxYear && monthIndex is >= 0 and <= 11;

@@ -212,12 +212,20 @@ CREATE TABLE `projects` (
   `name` varchar(255) NOT NULL COMMENT 'Название',
   `division_id` int(10) unsigned NOT NULL COMMENT 'Дивизион',
   `parent_project_id` int(10) unsigned DEFAULT NULL COMMENT 'Родительский проект',
+  `kind` enum('Commercial','Internal') NOT NULL DEFAULT 'Commercial',
+  `cost_allocation_division_id` int(10) unsigned DEFAULT NULL COMMENT 'Подразделение, на которое относятся расходы',
   `is_archived` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Архивный',
   PRIMARY KEY (`id`),
   KEY `fk_projects_division_idx` (`division_id`),
   KEY `fk_projects_parent_project_idx` (`parent_project_id`),
+  KEY `fk_projects_cost_allocation_division` (`cost_allocation_division_id`),
   CONSTRAINT `fk_projects_division` FOREIGN KEY (`division_id`) REFERENCES `divisions` (`id`),
-  CONSTRAINT `fk_projects_parent_project` FOREIGN KEY (`parent_project_id`) REFERENCES `projects` (`id`)
+  CONSTRAINT `fk_projects_parent_project` FOREIGN KEY (`parent_project_id`) REFERENCES `projects` (`id`),
+  CONSTRAINT `fk_projects_cost_allocation_division` FOREIGN KEY (`cost_allocation_division_id`) REFERENCES `divisions` (`id`),
+  CONSTRAINT `ck_projects_kind_cost_allocation` CHECK (
+    (`kind` = 'Commercial' AND `cost_allocation_division_id` IS NULL)
+    OR (`kind` = 'Internal' AND `cost_allocation_division_id` IS NOT NULL)
+  )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='Проект';
 /*!40101 SET character_set_client = @saved_cs_client */;
 

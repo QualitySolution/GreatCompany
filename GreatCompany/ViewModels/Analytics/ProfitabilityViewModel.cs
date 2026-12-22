@@ -53,6 +53,7 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 	const string DirectDivisionExpenses = "Прямые расходы подразделения";
 	const string Labor = "Трудозатраты";
 	const string AllocatedDivisionExpenses = "Распределённые расходы подразделений";
+	const string AllocatedAncestorExpenses = "Распределённые расходы вышестоящих подразделений";
 	static readonly ProfitabilityScope Company = new("Вся компания");
 
 	readonly IUnitOfWorkFactory uowFactory;
@@ -228,8 +229,8 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 				TimesheetRules.FormatMinutes(x.Minutes), FormatWholeUnits(x.HourlyCost))))
 			.Concat(report.AllocatedExpenses.Select(x => new ProfitabilityDetailRow(
 				CashFlowTable.MonthTitle(x.Month), "", x.Division, x.Article,
-				$"Доля проекта {x.Share.ToString("0.## %", ApplicationConstants.DisplayCulture)}",
-				null, x.Actual, AllocatedDivisionExpenses)))
+				$"Доля {(Scope.ProjectId.HasValue ? "проекта" : "подразделения")} {x.Share.ToString("0.## %", ApplicationConstants.DisplayCulture)}",
+				null, x.Actual, x.IsAncestor ? AllocatedAncestorExpenses : AllocatedDivisionExpenses)))
 			.GroupBy(x => x.Group)
 			.SelectMany(group => {
 				var title = group.Key;

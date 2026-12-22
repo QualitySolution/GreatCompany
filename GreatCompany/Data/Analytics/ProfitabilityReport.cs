@@ -21,7 +21,7 @@ public record ProfitabilityIncome(DateTime Month, DateTime Date, string Source, 
 public record ProfitabilityLabor(DateTime Month, string Employee, int Minutes, decimal? HourlyCost, decimal? Actual);
 
 public record ProfitabilityAllocatedExpense(DateTime Month, string Division, string Article, decimal Share,
-	decimal? Actual, bool IsPreliminary);
+	decimal? Actual, bool IsPreliminary, bool IsAncestor = false);
 
 public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 	IReadOnlyList<ProfitabilityOperation> DirectExpenses, IReadOnlyList<ProfitabilityLabor> Labor,
@@ -68,10 +68,10 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 		var entries = session.Query<TimesheetEntry>()
 			.Where(x => (from == null || x.Date >= from) && (until == null || x.Date < until))
 			.Where(x => x.Minutes > 0 && (x.Source != TimesheetTimeSource.Manual || x.Project != null));
-		var allocated = filter.ProjectId is int selectedProjectId
-			&& session.Get<Project>(selectedProjectId)?.Kind == ProjectKind.Commercial
-			? LoadAllocatedExpenses(session, filter, selectedProjectId, actualExpenses, entries)
-			: [];
+		var shouldAllocate = filter.ProjectId is int selectedProjectId
+			? session.Get<Project>(selectedProjectId)?.Kind == ProjectKind.Commercial
+			: filter.DivisionIds is not null;
+		var allocated = shouldAllocate ? LoadAllocatedExpenses(session, filter, actualExpenses, entries) : [];
 		return new ProfitabilityReport(income, expenses, LoadLabor(session, filter, entries), allocated);
 
 		List<T> LoadIncome<T>(IQueryable<T> query) where T : IncomeOperationBase {
@@ -96,8 +96,13 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 		IEnumerable<ProfitabilityOperation> LoadExpenses<T>(IQueryable<T> query, bool actual) where T : ExpenseOperationBase {
 			if(filter.ProjectId is int projectId)
 				query = query.Where(x => x.Project!.Id == projectId);
-			else if(filter.DivisionIds is { } ids)
+			else if(filter.DivisionIds is { } ids) {
 				query = query.Where(x => ids.Contains(x.Division.Id));
+				if(actual) {
+					var internalIds = AssignedInternalProjects(session).Select(x => x.Id);
+					query = query.Where(x => x.Project == null || !internalIds.Contains(x.Project.Id));
+				}
+			}
 
 			var rows = query.Fetch(x => x.Project).Fetch(x => x.Division).Fetch(x => x.ExpenseArticle).ToList();
 			foreach(var row in rows) {
@@ -114,7 +119,9 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 		if(filter.ProjectId is int projectId)
 			selected = selected.Where(x => x.Project!.Id == projectId);
 		else if(filter.DivisionIds is { } ids) {
-			var projectIds = session.Query<Project>().Where(x => ids.Contains(x.Division.Id)).Select(x => x.Id);
+			var internalIds = AssignedInternalProjects(session).Select(x => x.Id);
+			var projectIds = session.Query<Project>().Where(x => ids.Contains(x.Division.Id)
+				&& !internalIds.Contains(x.Id)).Select(x => x.Id);
 			selected = selected.Where(x => projectIds.Contains(x.Project!.Id)
 				|| (x.Project == null && ids.Contains(x.Employee.Division.Id)));
 		}
@@ -158,36 +165,74 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 		return rates;
 	}
 
+	static IQueryable<Project> AssignedInternalProjects(ISession session) =>
+		session.Query<Project>().Where(x => x.Kind == ProjectKind.Internal && x.CostAllocationDivision != null);
+
 	static IReadOnlyList<ProfitabilityAllocatedExpense> LoadAllocatedExpenses(ISession session, ProfitabilityFilter filter,
-		int projectId, IQueryable<ActualExpense> actualExpenses, IQueryable<TimesheetEntry> entries) {
+		IQueryable<ActualExpense> actualExpenses, IQueryable<TimesheetEntry> entries) {
+		var projectId = filter.ProjectId.GetValueOrDefault();
+		var selectedDivisions = filter.ProjectId == null ? filter.DivisionIds?.ToHashSet() ?? [] : [];
 		var commercialIds = session.Query<Project>().Where(x => x.Kind == ProjectKind.Commercial).Select(x => x.Id);
-		var shares = entries.Where(x => commercialIds.Contains(x.Project!.Id))
+		var commercialHours = entries.Where(x => commercialIds.Contains(x.Project!.Id))
 			.GroupBy(x => new { DivisionId = x.Employee.Division.Id, x.Date.Year, x.Date.Month })
 			.Select(x => new {
 				x.Key.DivisionId, x.Key.Year, x.Key.Month,
 				ProjectMinutes = x.Sum(e => e.Project!.Id == projectId ? e.Minutes : 0),
 				TotalMinutes = x.Sum(e => e.Minutes)
-			}).ToList()
-			.Where(x => x.ProjectMinutes > 0)
-			.ToDictionary(x => (x.DivisionId, new DateTime(x.Year, x.Month, 1)), x => (x.ProjectMinutes, x.TotalMinutes));
-		if(shares.Count == 0)
+			}).ToList();
+		var tree = DivisionTree.Build(session.Query<Division>().ToList());
+		var divisions = tree.ToDictionary(x => x.Division.Id, x => x.Division.Name);
+		var ownShares = new Dictionary<(int DivisionId, DateTime Month), (int ProjectMinutes, int TotalMinutes)>();
+		var ancestorShares = new Dictionary<(int DivisionId, DateTime Month), (int ProjectMinutes, int TotalMinutes)>();
+
+		// В знаменателе каждого уровня учитываются коммерческие часы всей его ветки.
+		foreach(var node in tree) {
+			var divisionId = node.Division.Id;
+			if(selectedDivisions.Contains(divisionId))
+				continue;
+			var months = commercialHours.Where(x => node.Ids.Contains(x.DivisionId)).GroupBy(x => (x.Year, x.Month));
+			foreach(var month in months) {
+				var total = month.Sum(x => x.TotalMinutes);
+				var key = (divisionId, new DateTime(month.Key.Year, month.Key.Month, 1));
+				if(filter.ProjectId.HasValue) {
+					var ownMinutes = month.Where(x => x.DivisionId == divisionId).Sum(x => x.ProjectMinutes);
+					var childMinutes = month.Sum(x => x.ProjectMinutes) - ownMinutes;
+					if(ownMinutes > 0)
+						ownShares.Add(key, (ownMinutes, total));
+					if(childMinutes > 0)
+						ancestorShares.Add(key, (childMinutes, total));
+				} else {
+					var selectedMinutes = month.Where(x => selectedDivisions.Contains(x.DivisionId)).Sum(x => x.TotalMinutes);
+					if(selectedMinutes > 0)
+						ancestorShares.Add(key, (selectedMinutes, total));
+				}
+			}
+		}
+
+		var divisionIds = ownShares.Keys.Concat(ancestorShares.Keys).Select(x => x.DivisionId).Distinct().ToArray();
+		var recipientIds = divisionIds.Concat(selectedDivisions).Distinct().ToArray();
+		if(recipientIds.Length == 0)
 			return [];
 
-		var divisionIds = shares.Keys.Select(x => x.DivisionId).Distinct().ToArray();
-		var divisions = session.Query<Division>().Where(x => divisionIds.Contains(x.Id)).ToDictionary(x => x.Id, x => x.Name);
-		var internalProjects = session.Query<Project>().Where(x =>
-			x.Kind == ProjectKind.Internal && divisionIds.Contains(x.CostAllocationDivision!.Id));
+		var internalProjects = AssignedInternalProjects(session).Where(x => recipientIds.Contains(x.CostAllocationDivision!.Id));
 		var recipients = internalProjects.Select(x => new { x.Id, DivisionId = x.CostAllocationDivision!.Id })
 			.ToDictionary(x => x.Id, x => x.DivisionId);
 		var internalIds = internalProjects.Select(x => x.Id);
 
-		var costs = actualExpenses.Where(x => (x.Project == null && divisionIds.Contains(x.Division.Id))
+		var directCosts = actualExpenses.Where(x => (x.Project == null && divisionIds.Contains(x.Division.Id))
 				|| internalIds.Contains(x.Project!.Id))
 			.Fetch(x => x.ExpenseArticle).ToList()
 			.Select(x => new AllocationCost(x.Project == null ? x.Division.Id : recipients[x.Project.Id],
 				Month(x.Date!.Value), x.ExpenseArticle.Id, x.ExpenseArticle.Name, Amount(x.Cost, x.Vat, filter.WithVat)));
 
-		return AllocateExpenses(costs.Concat(LoadInternalLabor()), shares, divisions);
+		var costs = directCosts.Concat(LoadInternalLabor()).ToArray();
+		// В сводном отчёте подразделения внутренний проект относится на своё МВЗ целиком.
+		foreach(var cost in costs.Where(x => selectedDivisions.Contains(x.DivisionId)))
+			ownShares.TryAdd((cost.DivisionId, cost.Month), (1, 1));
+
+		return AllocateExpenses(costs, ownShares, divisions)
+			.Concat(AllocateExpenses(costs, ancestorShares, divisions).Select(x => x with { IsAncestor = true }))
+			.ToArray();
 
 		IEnumerable<AllocationCost> LoadInternalLabor() {
 			if(recipients.Count == 0)
@@ -197,7 +242,9 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 				.GroupBy(x => new { ProjectId = x.Project!.Id, EmployeeId = x.Employee.Id, x.Date.Year, x.Date.Month })
 				.Select(x => new { x.Key.ProjectId, x.Key.EmployeeId, x.Key.Year, x.Key.Month, Minutes = x.Sum(e => e.Minutes) })
 				.ToList().Select(x => (DivisionId: recipients[x.ProjectId], x.EmployeeId, Month: new DateTime(x.Year, x.Month, 1), x.Minutes))
-				.Where(x => shares.ContainsKey((x.DivisionId, x.Month))).ToArray();
+				.Where(x => selectedDivisions.Contains(x.DivisionId)
+					|| ownShares.ContainsKey((x.DivisionId, x.Month))
+					|| ancestorShares.ContainsKey((x.DivisionId, x.Month))).ToArray();
 			if(hours.Length == 0)
 				return [];
 

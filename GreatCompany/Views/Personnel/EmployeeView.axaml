@@ -72,6 +72,15 @@
                             <NumericUpDown Value="{Binding Entity.DailyNormHours}" Minimum="0.01" Maximum="24"
                                            FormatString="0.##" />
                         </StackPanel>
+                        <TextBlock Text="Отнесение зарплаты на затраты" TextWrapping="Wrap" />
+                        <ComboBox ItemsSource="{Binding PayrollCostAllocations}" SelectedItem="{Binding Entity.PayrollCostAllocation}"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:PayrollCostAllocationMode">
+                                    <TextBlock Text="{Binding Converter={x:Static converters:EnumTitleConverter.Instance}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
                 </Border>
             </Grid>

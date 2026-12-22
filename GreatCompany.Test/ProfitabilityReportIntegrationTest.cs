@@ -83,7 +83,7 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 			Assert.That(internalProject.AllocatedExpenses, Is.Empty);
 			Assert.That(internalProject.ExpenseActual, Is.EqualTo(7000m));
 			Assert.That(company.AllocatedExpenses, Is.Empty);
-			Assert.That(company.ExpenseActual, Is.EqualTo(150_000m));
+			Assert.That(company.ExpenseActual, Is.EqualTo(148_000m));
 		});
 	}
 
@@ -107,8 +107,8 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 			Assert.That(project.AllocatedExpenses.Any(x => x.Month == December && x.Article == InternalLabor
 				&& x.IsPreliminary && x.Actual == null), Is.True);
 			Assert.That(division.AllocatedExpenses.Any(x => x.IsAncestor), Is.False);
-			Assert.That(division.ExpenseActual, Is.EqualTo(13_000m));
-			Assert.That(head.ExpenseActual, Is.EqualTo(24_000m));
+			Assert.That(division.ExpenseActual, Is.EqualTo(17_000m));
+			Assert.That(head.ExpenseActual, Is.EqualTo(28_000m));
 		});
 	}
 
@@ -146,12 +146,65 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 					("Головное подразделение", InternalLabor, .5m, (decimal?)1000m)
 				}));
 			Assert.That(team.AllocatedExpenses.Where(x => !x.IsAncestor).Sum(x => x.Actual), Is.EqualTo(7000m));
-			Assert.That(team.ExpenseActual, Is.EqualTo(96_000m));
+			Assert.That(team.ExpenseActual, Is.EqualTo(94_000m));
 			Assert.That(middle.ExpenseActual, Is.EqualTo(team.ExpenseActual));
 			Assert.That(another.ExpenseActual, Is.EqualTo(54_000m));
 			Assert.That(head.AllocatedExpenses.Any(x => x.IsAncestor), Is.False);
 			Assert.That(head.ExpenseActual, Is.EqualTo(company.ExpenseActual));
 			Assert.That(middle.ExpenseActual + another.ExpenseActual, Is.EqualTo(company.ExpenseActual));
+		});
+	}
+
+	[Test(Description = "Зарплата сотрудника с режимом отнесения на подразделение целиком входит в его накладные расходы, даже если сотрудник списывает часы на проекты.")]
+	public void AllocatesDivisionPayrollWithoutChargingEmployeeHoursDirectly() {
+		using var session = sessionFactory.OpenSession();
+		var march = January.AddMonths(2);
+		var until = march.AddMonths(1);
+		var first = ProfitabilityReport.Build(session, new(firstProjectId, null, march, until, false));
+		var second = ProfitabilityReport.Build(session, new(secondProjectId, null, march, until, false));
+		var internalProject = ProfitabilityReport.Build(session, new(internalProjectId, null, march, until, false));
+		var team = ProfitabilityReport.Build(session, new(null, new[] { teamId }, march, until, false));
+		var company = ProfitabilityReport.Build(session, new(null, null, march, until, false));
+
+		Assert.Multiple(() => {
+			Assert.That(first.Labor.Single().Actual, Is.EqualTo(3000m));
+			Assert.That(second.Labor.Single().Actual, Is.EqualTo(5000m));
+			Assert.That(first.AllocatedExpenses.Select(x => (x.Division, x.IsAncestor, x.Share, x.Actual)),
+				Is.EquivalentTo(new[] {
+					("Головное подразделение", false, .2m, (decimal?)2000m),
+					("Головное подразделение", true, .3m, (decimal?)3000m)
+				}));
+			Assert.That(second.AllocatedExpenses.Sum(x => x.Actual), Is.EqualTo(5000m));
+			Assert.That(internalProject.ExpenseActual, Is.Zero);
+			Assert.That(team.ExpenseActual, Is.EqualTo(11_000m));
+			Assert.That(company.DirectExpenses.Single().Actual, Is.EqualTo(10_000m));
+			Assert.That(company.ExpenseActual, Is.EqualTo(18_000m));
+			Assert.That(first.ExpenseActual + second.ExpenseActual, Is.EqualTo(company.ExpenseActual));
+		});
+	}
+
+	[Test(Description = "Зарплата сотрудника без проектных часов при стандартном режиме относится целиком на подразделение и распределяется между проектами по часам его коллег.")]
+	public void AllocatesPayrollWithoutProjectHoursToDivision() {
+		using var session = sessionFactory.OpenSession();
+		var april = January.AddMonths(3);
+		var until = april.AddMonths(1);
+		var first = ProfitabilityReport.Build(session, new(firstProjectId, null, april, until, false));
+		var second = ProfitabilityReport.Build(session, new(secondProjectId, null, april, until, false));
+		var team = ProfitabilityReport.Build(session, new(null, new[] { teamId }, april, until, false));
+		var company = ProfitabilityReport.Build(session, new(null, null, april, until, false));
+
+		Assert.Multiple(() => {
+			Assert.That(first.Labor.Single().Actual, Is.EqualTo(3000m));
+			Assert.That(second.Labor.Single().Actual, Is.EqualTo(5000m));
+			Assert.That(first.AllocatedExpenses.Select(x => (x.Division, x.IsAncestor, x.Share, x.Actual)),
+				Is.EqualTo(new[] { ("Разработка", false, .375m, (decimal?)3000m) }));
+			Assert.That(second.AllocatedExpenses.Select(x => (x.Division, x.IsAncestor, x.Share, x.Actual)),
+				Is.EqualTo(new[] { ("Разработка", false, .625m, (decimal?)5000m) }));
+			Assert.That(team.DirectExpenses.Single().Actual, Is.EqualTo(8000m));
+			Assert.That(team.ExpenseActual, Is.EqualTo(11_000m));
+			Assert.That(company.DirectExpenses.Single().Actual, Is.EqualTo(8000m));
+			Assert.That(company.ExpenseActual, Is.EqualTo(16_000m));
+			Assert.That(first.ExpenseActual + second.ExpenseActual, Is.EqualTo(company.ExpenseActual));
 		});
 	}
 
@@ -173,16 +226,20 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		var employee = new Employee { FirstName = "Иван", LastName = "Петров", Division = team, PayrollMode = PayrollCalculationMode.FixedSalary };
 		var withoutAccrual = new Employee { FirstName = "Пётр", LastName = "Иванов", Division = another, PayrollMode = PayrollCalculationMode.FixedSalary };
 		var manager = new Employee { FirstName = "Анна", LastName = "Сидорова", Division = head, PayrollMode = PayrollCalculationMode.FixedSalary };
+		var divisionSalary = new Employee {
+			FirstName = "Олег", LastName = "Смирнов", Division = head, PayrollMode = PayrollCalculationMode.FixedSalary,
+			PayrollCostAllocation = PayrollCostAllocationMode.Division
+		};
+		var withoutHours = new Employee { FirstName = "Ирина", LastName = "Кузнецова", Division = team, PayrollMode = PayrollCalculationMode.FixedSalary };
 		var account = new Account { Name = "Счёт", TaxRegime = TaxRegime.Vat };
 		var expenseArticle = new ExpenseArticle { Name = "Лицензии" };
 		var incomeArticle = new IncomeArticle { Name = "Абонентская плата" };
 		foreach(var item in new object[] { head, middle, team, another, first, second, internalProject, headInternalProject, employee, withoutAccrual, manager,
+			divisionSalary, withoutHours,
 			account, expenseArticle, incomeArticle })
 			session.Save(item);
 
-		var accrual = new PayrollAccrual { Employee = employee, Month = November, Salary = 18_000m };
-		accrual.Lines.Add(new PayrollAccrualLine { PayrollAccrual = accrual, Amount = 18_000m, Description = "Оклад" });
-		session.Save(accrual);
+		var accrual = AddAccrual(November, employee, 16_000m);
 		AddExpense(November, team, null, 5000m);
 		AddExpense(November, team, null, 3020m, vat: 20m);
 		AddExpense(November, another, internalProject, 3000m);
@@ -190,13 +247,15 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		AddExpense(November, head, null, 90_000m);
 		AddExpense(November, middle, null, 20_000m);
 		AddExpense(November, team, headInternalProject, 10_000m);
-		AddExpense(November, team, null, 18_000m, payroll: accrual);
+		AddExpense(November, team, null, 16_000m, payroll: accrual);
 		AddExpense(December, team, null, 10_000m);
 		AddExpense(December, middle, null, 6000m);
 		AddExpense(December, head, null, 40_000m);
 		AddExpense(January, team, null, 12_000m);
 		AddExpense(January, another, internalProject, 1000m);
 		AddExpense(January, head, null, 11_000m);
+		AddAccrual(January, employee, 4000m);
+		AddTime(January, employee, null, 10);
 		AddTime(November, employee, first, 70);
 		AddTime(November, employee, second, 30);
 		AddTime(November, employee, internalProject, 40);
@@ -212,6 +271,18 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		AddTime(february, manager, first, 20);
 		AddTime(february, employee, first, 30);
 		AddTime(february, employee, second, 50);
+		var march = January.AddMonths(2);
+		AddAccrual(march, employee, 8000m);
+		AddAccrual(march, divisionSalary, 10_000m);
+		AddTime(march, employee, first, 30);
+		AddTime(march, employee, second, 50);
+		AddTime(march, divisionSalary, first, 20);
+		AddTime(march, divisionSalary, internalProject, 15);
+		var april = January.AddMonths(3);
+		AddAccrual(april, employee, 8000m);
+		AddAccrual(april, withoutHours, 8000m);
+		AddTime(april, employee, first, 30);
+		AddTime(april, employee, second, 50);
 
 		var plan = new PlannedIncome {
 			Date = November, Account = account, Division = team, Project = first, IncomeArticle = incomeArticle,
@@ -228,6 +299,13 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		middleId = middle.Id;
 		headId = head.Id;
 		anotherId = another.Id;
+
+		PayrollAccrual AddAccrual(DateTime month, Employee person, decimal amount) {
+			var result = new PayrollAccrual { Employee = person, Month = month, Salary = amount };
+			result.Lines.Add(new PayrollAccrualLine { PayrollAccrual = result, Amount = amount, Description = "Оклад" });
+			session.Save(result);
+			return result;
+		}
 
 		void AddExpense(DateTime date, Division division, Project project, decimal amount, decimal vat = 0m, PayrollAccrual payroll = null) =>
 			session.Save(new ActualExpense {

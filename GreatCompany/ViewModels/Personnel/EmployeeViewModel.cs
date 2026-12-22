@@ -21,4 +21,5 @@ public class EmployeeViewModel : CardViewModelBase<Employee> {
 
 	public IEntityEntryViewModel DivisionEntry { get; }
 	public IReadOnlyList<PayrollCalculationMode> PayrollModes { get; } = Enum.GetValues<PayrollCalculationMode>();
+	public IReadOnlyList<PayrollCostAllocationMode> PayrollCostAllocations { get; } = Enum.GetValues<PayrollCostAllocationMode>();
 }

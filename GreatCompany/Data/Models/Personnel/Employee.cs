@@ -72,6 +72,10 @@ public class Employee : PropertyChangedBase, IDomainObject, IValidatableObject {
 
 	public virtual bool UsesDailyNorm => PayrollMode == PayrollCalculationMode.DailyNorm;
 
+	PayrollCostAllocationMode payrollCostAllocation = PayrollCostAllocationMode.ByProjectHours;
+	[Display(Name = "Отнесение зарплаты на затраты")]
+	public virtual PayrollCostAllocationMode PayrollCostAllocation { get => payrollCostAllocation; set => SetField(ref payrollCostAllocation, value); }
+
 	decimal? dailyNormHours;
 	[Display(Name = "Дневная норма, ч")]
 	[Range(typeof(decimal), "0.01", "24", ParseLimitsInInvariantCulture = true,
@@ -95,4 +99,9 @@ public enum PayrollCalculationMode {
 	[Display(Name = "По факту")] Actual,
 	[Display(Name = "С дневной нормой")] DailyNorm,
 	[Display(Name = "Фиксированная ЗП")] FixedSalary
+}
+
+public enum PayrollCostAllocationMode {
+	[Display(Name = "По списанным часам на проекты")] ByProjectHours,
+	[Display(Name = "На подразделение")] Division
 }

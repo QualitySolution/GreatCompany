@@ -34,6 +34,7 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.References(x => x.Division).Not.Nullable();
 			map.Map(x => x.TimeTrackingUserId).UniqueKey("uq_employees_time_tracking_user_id");
 			map.Map(x => x.PayrollMode).CustomSqlType(EnumColumnType<PayrollCalculationMode>()).Not.Nullable();
+			map.Map(x => x.PayrollCostAllocation).CustomSqlType(EnumColumnType<PayrollCostAllocationMode>()).Not.Nullable();
 			map.Map(x => x.IsArchived).Not.Nullable();
 			map.Map(x => x.OfficialSalary).Not.Nullable();
 			map.Map(x => x.OfficialAdvance).Not.Nullable();

@@ -92,6 +92,7 @@ CREATE TABLE `employees` (
   `official_advance` decimal(19,2) NOT NULL DEFAULT 0.00,
   `unofficial_advance` decimal(19,2) NOT NULL DEFAULT 0.00,
   `payroll_mode` enum('Actual','DailyNorm','FixedSalary') NOT NULL COMMENT 'Способ расчёта зарплаты',
+  `payroll_cost_allocation` enum('ByProjectHours','Division') NOT NULL DEFAULT 'ByProjectHours' COMMENT 'Отнесение зарплаты на затраты',
   `daily_norm_hours` decimal(19,2) DEFAULT NULL COMMENT 'Дневная норма в часах',
   `is_archived` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'Архивный',
   PRIMARY KEY (`id`),

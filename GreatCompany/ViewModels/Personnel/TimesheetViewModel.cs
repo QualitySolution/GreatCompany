@@ -6,6 +6,7 @@ using GreatCompany.Data.Models;
 using GreatCompany.Data.Models.Personnel;
 using GreatCompany.Data.Personnel;
 using GreatCompany.Integrations.Personnel;
+using GreatCompany.Journal.ViewModels.Personnel;
 using GreatCompany.ViewModels.Analytics;
 using NHibernate;
 using QS.Dialog;
@@ -24,11 +25,11 @@ public class TimesheetViewModel : DialogViewModelBase {
 
 	readonly IUnitOfWorkFactory uowFactory;
 	readonly WorklogsImport worklogs;
-	readonly IInteractiveMessage interactive;
+	readonly IInteractiveService interactive;
 	int? eventId;
 
 	public TimesheetViewModel(INavigationManager navigation, IUnitOfWorkFactory uowFactory, WorklogsImport worklogs,
-		IInteractiveMessage interactive) : base(navigation) {
+		IInteractiveService interactive) : base(navigation) {
 		this.uowFactory = uowFactory;
 		this.worklogs = worklogs;
 		this.interactive = interactive;
@@ -222,18 +223,37 @@ public class TimesheetViewModel : DialogViewModelBase {
 		if(IsBusy || Table.Dates.Count == 0)
 			return;
 
+		var month = Table.Dates[0].Date;
 		Error = null;
-		(string? Error, int UnlinkedUsers) result;
-		using(BeginBusyOperation("Загрузка часов из Worklogs…"))
-			result = await worklogs.Import(Table.Dates[0].Date, employeeId);
+		using(BeginBusyOperation("Загрузка часов из Worklogs…")) {
+			if(await ImportWorklogs(month, employeeId)
+				&& interactive.Question("Часы загружены, но часть трудозатрат не привязана к проектам. Открыть журнал привязок?", Title)
+				&& await OpenProjectMappings())
+				await ImportWorklogs(month, employeeId);
+		}
+	}
+
+	async Task<bool> ImportWorklogs(DateTime month, int? employeeId) {
+		var result = await worklogs.Import(month, employeeId);
 		if(result.Error != null) {
 			Error = result.Error;
-			return;
+			return false;
 		}
 
 		Refresh();
 		if(result.UnlinkedUsers > 0)
 			interactive.ShowMessage(ImportanceLevel.Info, $"Пользователи Worklogs без привязки к сотруднику: {result.UnlinkedUsers}.", Title);
+		return result.HasUnmappedHours;
+	}
+
+	Task<bool> OpenProjectMappings() {
+		var page = NavigationManager.OpenViewModel<WorklogsProjectJournalViewModel>(this, OpenPageOptions.AsSlave);
+		if(page == null)
+			return Task.FromResult(false);
+
+		var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		page.PageClosed += (_, _) => completion.TrySetResult(page.ViewModel.MappingsChanged);
+		return completion.Task;
 	}
 
 	void EditEmployee(Func<ISession, Employee, string?> change) {

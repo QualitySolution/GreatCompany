@@ -141,6 +141,11 @@
                                 <fi:FluentIconSource Icon="Calendar" />
                             </fa:FANavigationViewItem.IconSource>
                         </fa:FANavigationViewItem>
+                        <fa:FANavigationViewItem x:Name="worklogsProjectsMenuItem" Content="Привязки проектов Worklogs">
+                            <fa:FANavigationViewItem.IconSource>
+                                <fi:FluentIconSource Icon="Box" />
+                            </fa:FANavigationViewItem.IconSource>
+                        </fa:FANavigationViewItem>
                         <fa:FANavigationViewItem x:Name="payrollAccrualsMenuItem" Content="Начисления зарплаты">
                             <fa:FANavigationViewItem.IconSource>
                                 <fi:FluentIconSource Icon="Wallet" />

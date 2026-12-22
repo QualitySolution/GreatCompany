@@ -5,6 +5,11 @@ package qs.worklogs;
 option csharp_namespace = "QS.Worklogs";
 
 service Worklogs {
+  // Возвращает проекты бота вместе с их текущими привязками.
+  rpc GetProjects(GetProjectsRequest) returns (GetProjectsResponse);
+  // Создаёт, заменяет или удаляет привязку проекта к проекту Великой компании.
+  rpc SetProjectMapping(SetProjectMappingRequest) returns (SetProjectMappingResponse);
+  // Возвращает списание времени сотрудниками
   rpc GetWorklogs(GetWorklogsRequest) returns (GetWorklogsResponse);
 }
 
@@ -29,3 +34,28 @@ message Worklog {
   optional uint32 project_id = 2; // Проект в «Великой компании».
   uint64 minutes = 3;
 }
+
+message GetProjectsRequest {
+  // 0 (по умолчанию) — все неархивные проекты, включая непривязанные, и архивные с привязкой.
+  // Положительный ID — только проекты, привязанные к указанному проекту Великой компании.
+  uint32 project_id = 1;
+}
+
+message GetProjectsResponse {
+  repeated Project projects = 1;
+}
+
+message Project {
+  string code = 1; // Код из источника, например intra_15 или devprom_15.
+  string name = 2; // Актуальное название сервиса в боте.
+  optional uint32 project_id = 3; // ID проекта Великой компании; отсутствует, если привязки нет.
+}
+
+message SetProjectMappingRequest {
+  string project_code = 1; // Код проекта, полученный через GetProjects.
+  // Положительный ID создаёт привязку или заменяет существующую.
+  // 0 удаляет привязку, если она существует. Поле обязательно для записи.
+  optional uint32 project_id = 2;
+}
+
+message SetProjectMappingResponse {}

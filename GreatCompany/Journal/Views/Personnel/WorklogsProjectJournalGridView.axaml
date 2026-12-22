@@ -1,0 +1,20 @@
+<UserControl x:Class="GreatCompany.Journal.Views.Personnel.WorklogsProjectJournalGridView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:journal="clr-namespace:GreatCompany.Journal.ViewModels.Personnel"
+             x:DataType="journal:WorklogsProjectJournalNode">
+    <DataGrid x:Name="dataGrid" IsReadOnly="True" AutoGenerateColumns="False"
+              GridLinesVisibility="All" CanUserResizeColumns="True" CanUserSortColumns="False">
+        <DataGrid.Styles>
+            <Style Selector="DataGridRow.unmapped:not(:selected)">
+                <Setter Property="Background" Value="#2CD84444" />
+            </Style>
+        </DataGrid.Styles>
+        <DataGrid.Columns>
+            <DataGridTextColumn Header="Код Worklogs" Binding="{Binding Code, Mode=OneWay}" Width="150" />
+            <DataGridTextColumn Header="Проект Worklogs" Binding="{Binding Name, Mode=OneWay}" Width="3*" MinWidth="180" />
+            <DataGridTextColumn Header="Код проекта" Binding="{Binding ProjectId, Mode=OneWay}" Width="100" CellStyleClasses="number" />
+            <DataGridTextColumn Header="Проект Великой компании" Binding="{Binding Mapping, Mode=OneWay}" Width="3*" MinWidth="180" />
+        </DataGrid.Columns>
+    </DataGrid>
+</UserControl>

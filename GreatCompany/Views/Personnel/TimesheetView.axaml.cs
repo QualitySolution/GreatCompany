@@ -17,6 +17,7 @@ public partial class TimesheetView : UserControl {
 	static readonly IBrush Nonworking = new SolidColorBrush(Color.FromArgb(28, 114, 125, 145));
 	static readonly IBrush Absence = new SolidColorBrush(Color.FromArgb(49, 63, 149, 216));
 	static readonly IBrush Conflict = new SolidColorBrush(Color.FromArgb(75, 219, 142, 28));
+	static readonly IBrush Unmapped = new SolidColorBrush(Color.FromArgb(75, 216, 68, 68));
 	TimesheetViewModel? viewModel;
 	IReadOnlyList<TimesheetDate> dates = [];
 	bool showPayrollHours;
@@ -127,7 +128,7 @@ public partial class TimesheetView : UserControl {
 
 	static Control CreateCell(TimesheetCell cell, bool showPayrollHours) {
 		var border = new Border {
-			Background = cell.Event != null
+			Background = cell.ProjectHours.Any(p => p.ProjectName == null && p.Minutes > 0) ? Unmapped : cell.Event != null
 				? cell.Minutes > 0 ? Conflict : Absence
 				: cell.IsWorkingDay ? Brushes.Transparent : Nonworking,
 			Child = new TextBlock {

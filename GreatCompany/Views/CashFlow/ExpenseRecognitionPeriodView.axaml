@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:GreatCompany.Data.Models"
+             xmlns:local="clr-namespace:GreatCompany.Views.CashFlow"
+             x:Class="GreatCompany.Views.CashFlow.ExpenseRecognitionPeriodView"
+             x:DataType="models:ExpenseOperationBase"
+             x:CompileBindings="True">
+    <StackPanel Spacing="8">
+        <TextBlock Text="Период учёта" FontWeight="SemiBold" />
+        <TextBlock Text="Месяц начала учёта" />
+        <DatePicker DayVisible="False" MonthFormat="MMMM" HorizontalAlignment="Stretch"
+                    SelectedDate="{Binding RecognitionStartMonth, Mode=TwoWay, Converter={x:Static local:MonthDateConverter.Instance}}" />
+        <TextBlock Text="Месяц окончания учёта" />
+        <DatePicker DayVisible="False" MonthFormat="MMMM" HorizontalAlignment="Stretch"
+                    SelectedDate="{Binding RecognitionEndMonth, Mode=TwoWay, Converter={x:Static local:MonthDateConverter.Instance}}" />
+        <Button Content="Очистить период" Click="ClearPeriod" />
+        <TextBlock Text="Без периода расход учитывается в месяце операции." TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

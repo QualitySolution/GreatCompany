@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:GreatCompany.ViewModels.CashFlow"
              xmlns:views="clr-namespace:GreatCompany.Views"
+             xmlns:local="clr-namespace:GreatCompany.Views.CashFlow"
              xmlns:widgets="clr-namespace:QS.Views.Control;assembly=QS.Project.Avalonia"
              x:Class="GreatCompany.Views.CashFlow.ActualExpenseView"
              x:CompileBindings="True"
@@ -44,6 +45,7 @@
                             <widgets:EntityEntryView ViewModel="{Binding ProjectEntry}" />
                             <TextBlock Text="Подразделение" />
                             <widgets:EntityEntryView ViewModel="{Binding DivisionEntry}" />
+                            <local:ExpenseRecognitionPeriodView DataContext="{Binding Entity}" />
                         </StackPanel>
                     </Border>
                     <Border Classes="card">

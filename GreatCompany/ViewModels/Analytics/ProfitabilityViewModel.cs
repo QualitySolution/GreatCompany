@@ -279,8 +279,10 @@ public class ProfitabilityViewModel : DialogViewModelBase, IDisposable {
 	}
 
 	static ProfitabilityDetailRow OperationRow(ProfitabilityOperation row) =>
-		new(CashFlowTable.MonthTitle(row.Month), FormatDate(row.Date), row.Source, row.Article,
-			row.Purpose, row.Plan, row.Actual,
+		new(CashFlowTable.MonthTitle(row.Month), row.OriginalAmount.HasValue ? "" : FormatDate(row.Date), row.Source, row.Article,
+			row.OriginalAmount.HasValue
+				? $"{row.Purpose} · {FormatDate(row.Date)} · Всего {FormatWholeUnits(row.OriginalAmount, unit: ApplicationConstants.RubleSymbol)}"
+				: row.Purpose, row.Plan, row.Actual,
 			row.HasProject ? DirectProjectExpenses : DirectDivisionExpenses);
 
 	static string FormatGroupAmount(decimal? amount, decimal total) {

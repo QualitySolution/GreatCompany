@@ -334,6 +334,8 @@ DROP TABLE IF EXISTS `planned_expenses`;
 CREATE TABLE `planned_expenses` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор',
   `date` date NOT NULL COMMENT 'Дата',
+  `recognition_start_month` date DEFAULT NULL COMMENT 'Месяц начала учёта',
+  `recognition_end_month` date DEFAULT NULL COMMENT 'Месяц окончания учёта',
   `purpose` text NOT NULL COMMENT 'Назначение',
   `cost` decimal(19,2) NOT NULL COMMENT 'Сумма',
   `vat` decimal(19,2) NOT NULL DEFAULT 0.00 COMMENT 'Сумма НДС',
@@ -366,6 +368,8 @@ DROP TABLE IF EXISTS `actual_expenses`;
 CREATE TABLE `actual_expenses` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор',
   `date` date NOT NULL COMMENT 'Дата',
+  `recognition_start_month` date DEFAULT NULL COMMENT 'Месяц начала учёта',
+  `recognition_end_month` date DEFAULT NULL COMMENT 'Месяц окончания учёта',
   `purpose` text NOT NULL COMMENT 'Назначение',
   `cost` decimal(19,2) NOT NULL COMMENT 'Сумма',
   `vat` decimal(19,2) NOT NULL DEFAULT 0.00 COMMENT 'Сумма НДС',

@@ -9,7 +9,7 @@ public record ProfitabilityFilter(int? ProjectId, IReadOnlyCollection<int>? Divi
 	DateTime? From, DateTime? Until, bool WithVat);
 
 public record ProfitabilityOperation(DateTime Date, DateTime Month, string Source, string Article, string Purpose,
-	decimal? Plan, decimal? Actual, bool HasProject, bool IsPreliminary = false);
+	decimal? Plan, decimal? Actual, bool HasProject, bool IsPreliminary = false, decimal? OriginalAmount = null);
 
 public record ProfitabilityPayment(int Id, DateTime Date, string Purpose, decimal Amount);
 
@@ -61,18 +61,16 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 			.Concat(payments[null].Select(payment => IncomeRow(payment, null, [payment])))
 			.OrderBy(x => x.Month).ThenBy(x => x.Date).ThenBy(x => x.Purpose).ToArray();
 
-		var actualExpenses = session.Query<ActualExpense>().Where(x => x.PayrollAccrual == null && x.Date != null
-			&& (from == null || x.Date >= from) && (until == null || x.Date < until));
+		var actualExpenses = ExpensesInPeriod(session.Query<ActualExpense>().Where(x => x.PayrollAccrual == null), filter);
 		var entries = session.Query<TimesheetEntry>()
 			.Where(x => (from == null || x.Date >= from) && (until == null || x.Date < until))
 			.Where(x => x.Minutes > 0 && x.Project != null);
 		var hourlyEntries = entries.Where(x => x.Employee.PayrollCostAllocation == PayrollCostAllocationMode.ByProjectHours);
 		var (rates, divisionPayroll) = LoadPayrollCosts(session, filter, entries);
-		var expenses = LoadExpenses(session.Query<PlannedExpense>()
-				.Where(x => x.Date != null && (from == null || x.Date >= from) && (until == null || x.Date < until)), false)
+		var expenses = LoadExpenses(ExpensesInPeriod(session.Query<PlannedExpense>(), filter), false)
 			.Concat(LoadExpenses(actualExpenses, true))
 			.Concat(LoadDivisionPayrollRows())
-			.OrderBy(x => x.Date).ThenBy(x => x.Purpose).ToArray();
+			.OrderBy(x => x.Month).ThenBy(x => x.Date).ThenBy(x => x.Purpose).ToArray();
 
 		var shouldAllocate = filter.ProjectId is int selectedProjectId
 			? session.Get<Project>(selectedProjectId)?.Kind == ProjectKind.Commercial
@@ -126,9 +124,46 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 			foreach(var row in rows) {
 				var date = row.Date!.Value;
 				var amount = Amount(row.Cost, row.Vat, filter.WithVat);
-				yield return new ProfitabilityOperation(date, Month(date), row.Project?.Name ?? row.Division.Name,
-					row.ExpenseArticle.Name, row.Purpose, actual ? null : amount, actual ? amount : null, row.Project != null);
+				foreach(var (month, part) in MonthlyExpenseAmounts(row, amount, filter))
+					yield return new ProfitabilityOperation(date, month, row.Project?.Name ?? row.Division.Name,
+						row.ExpenseArticle.Name, row.Purpose, actual ? null : part, actual ? part : null, row.Project != null,
+						OriginalAmount: row.RecognitionStartMonth.HasValue ? amount : null);
 			}
+		}
+	}
+
+	static IQueryable<T> ExpensesInPeriod<T>(IQueryable<T> query, ProfitabilityFilter filter) where T : ExpenseOperationBase {
+		var from = filter.From;
+		var fromMonth = from.HasValue ? Month(from.Value) : (DateTime?)null;
+		var until = filter.Until;
+		return query.Where(x => x.Date != null &&
+			((x.RecognitionStartMonth == null && (from == null || x.Date >= from) && (until == null || x.Date < until))
+			|| (x.RecognitionStartMonth != null && (fromMonth == null || x.RecognitionEndMonth >= fromMonth)
+				&& (until == null || x.RecognitionStartMonth < until))));
+	}
+
+	static IEnumerable<(DateTime Month, decimal Amount)> MonthlyExpenseAmounts(ExpenseOperationBase expense,
+		decimal amount, ProfitabilityFilter filter) {
+		if(expense.RecognitionStartMonth == null && expense.RecognitionEndMonth == null) {
+			yield return (Month(expense.Date!.Value), amount);
+			yield break;
+		}
+
+		if(expense.RecognitionStartMonth is not DateTime start || expense.RecognitionEndMonth is not DateTime end
+			|| start > end || start.Day != 1 || end.Day != 1)
+			throw new InvalidOperationException($"Некорректный период учёта расхода №{expense.Id}.");
+
+		static int MonthsBetween(DateTime first, DateTime last) => (last.Year - first.Year) * 12 + last.Month - first.Month;
+		var count = MonthsBetween(start, end) + 1;
+		var firstIndex = filter.From is DateTime from ? Math.Max(0, MonthsBetween(start, from)) : 0;
+		for(var index = firstIndex; index < count; index++) {
+			var month = start.AddMonths(index);
+			if(filter.Until is DateTime until && month >= until)
+				yield break;
+			// Разность округлённых накопленных сумм сохраняет общую сумму расхода до копейки.
+			var part = Math.Round(amount * (index + 1) / count, 2, MidpointRounding.AwayFromZero)
+				- Math.Round(amount * index / count, 2, MidpointRounding.AwayFromZero);
+			yield return (month, part);
 		}
 	}
 
@@ -254,8 +289,9 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 		var directCosts = actualExpenses.Where(x => (x.Project == null && divisionIds.Contains(x.Division.Id))
 				|| internalIds.Contains(x.Project!.Id))
 			.Fetch(x => x.ExpenseArticle).ToList()
-			.Select(x => new AllocationCost(x.Project == null ? x.Division.Id : recipients[x.Project.Id],
-				Month(x.Date!.Value), x.ExpenseArticle.Id, x.ExpenseArticle.Name, Amount(x.Cost, x.Vat, filter.WithVat)));
+			.SelectMany(x => MonthlyExpenseAmounts(x, Amount(x.Cost, x.Vat, filter.WithVat), filter)
+				.Select(part => new AllocationCost(x.Project == null ? x.Division.Id : recipients[x.Project.Id],
+					part.Month, x.ExpenseArticle.Id, x.ExpenseArticle.Name, part.Amount)));
 
 		var payrollCosts = divisionPayroll.Where(x => divisionIds.Contains(x.Employee.Division.Id))
 			.Select(x => new AllocationCost(x.Employee.Division.Id, x.Month, null, DivisionPayrollArticle, x.Amount));

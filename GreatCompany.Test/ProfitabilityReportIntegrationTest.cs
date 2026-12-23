@@ -20,6 +20,7 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 	static readonly DateTime November = new(2026, 11, 1);
 	static readonly DateTime December = November.AddMonths(1);
 	static readonly DateTime January = December.AddMonths(1);
+	static readonly DateTime DeferredStart = new(2027, 12, 1);
 	const string InternalLabor = "Трудозатраты внутренних проектов";
 
 	ISessionFactory sessionFactory;
@@ -231,6 +232,62 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		});
 	}
 
+	[Test(Description = "План и факт расхода распределяются по месяцам через границу года, период копируется из плана, сумма сохраняется до копейки, а движение денег учитывается в месяце операции.")]
+	public void RecognizesDeferredProjectExpenses() {
+		using var session = sessionFactory.OpenSession();
+		var before = DeferredStart.AddMonths(-1);
+		var until = DeferredStart.AddMonths(3);
+		var report = ProfitabilityReport.Build(session, new(firstProjectId, null, DeferredStart, until, false));
+		var monthly = Enumerable.Range(0, 3).Select(i => ProfitabilityReport.Build(session,
+			new(firstProjectId, null, DeferredStart.AddMonths(i), DeferredStart.AddMonths(i + 1), false))).ToArray();
+		var paymentMonth = ProfitabilityReport.Build(session, new(firstProjectId, null, before, DeferredStart, false));
+		var withVat = ProfitabilityReport.Build(session, new(firstProjectId, null, DeferredStart, until, true));
+
+		Assert.Multiple(() => {
+			Assert.That(report.ExpensePlan, Is.EqualTo(100.01m));
+			Assert.That(report.DirectExpenses.Sum(x => x.Actual), Is.EqualTo(100.01m));
+			Assert.That(monthly.Select(x => x.ExpensePlan), Is.EqualTo(new[] { 33.34m, 33.33m, 33.34m }));
+			Assert.That(monthly.Select(x => x.DirectExpenses.Sum(row => row.Actual)), Is.EqualTo(new[] { 33.34m, 33.33m, 33.34m }));
+			Assert.That(report.DirectExpenses.Select(x => x.Month).Distinct(),
+				Is.EqualTo(Enumerable.Range(0, 3).Select(i => DeferredStart.AddMonths(i))));
+			Assert.That(report.DirectExpenses.All(x => x.Date == before && x.OriginalAmount == 100.01m), Is.True);
+			Assert.That(paymentMonth.DirectExpenses, Is.Empty);
+			Assert.That(withVat.ExpensePlan, Is.EqualTo(120.01m));
+			Assert.That(withVat.DirectExpenses.Sum(x => x.Actual), Is.EqualTo(120.01m));
+			foreach(var source in new[] { CashFlowSource.Plan, CashFlowSource.Fact }) {
+				var cashFlow = CashFlowTable.Build(session, new(CashFlowKind.Expense, source, CashFlowColumns.Projects,
+					new[] { teamId }, before, until.AddMonths(-1), false));
+				var column = cashFlow.Columns.ToList().IndexOf("Проект А");
+				Assert.That(column, Is.GreaterThanOrEqualTo(0));
+				Assert.That(cashFlow.Rows.Where(x => !x.IsTotal).Select(x => x.Values[column]),
+					Is.EqualTo(new[] { 100.01m, 0m, 0m, 0m }));
+			}
+		});
+	}
+
+	[Test(Description = "Расходы команды, родительского подразделения и внутреннего проекта распределяются по часам месяца учёта, включая месяцы до оплаты, и остаются у подразделений при отсутствии часов.")]
+	public void AllocatesDeferredOverheadsByRecognitionMonth() {
+		using var session = sessionFactory.OpenSession();
+		var january = DeferredStart.AddMonths(1);
+		var february = DeferredStart.AddMonths(2);
+		var until = DeferredStart.AddMonths(3);
+		var first = ProfitabilityReport.Build(session, new(firstProjectId, null, DeferredStart, until, false));
+		var second = ProfitabilityReport.Build(session, new(secondProjectId, null, DeferredStart, until, false));
+		var team = ProfitabilityReport.Build(session, new(null, new[] { teamId }, february, until, false));
+		var company = ProfitabilityReport.Build(session, new(null, null, february, until, false));
+
+		Assert.Multiple(() => {
+			Assert.That(first.AllocatedExpenses.Select(x => (x.Month, x.IsAncestor, x.Share, x.Actual)),
+				Is.EquivalentTo(new[] {
+					(DeferredStart, false, .75m, (decimal?)975m), (DeferredStart, true, .75m, (decimal?)1500m),
+					(january, false, .25m, (decimal?)325m), (january, true, .25m, (decimal?)500m)
+				}));
+			Assert.That(second.AllocatedExpenses.Sum(x => x.Actual), Is.EqualTo(3300m));
+			Assert.That(team.ExpenseActual, Is.EqualTo(1333.34m));
+			Assert.That(company.ExpenseActual, Is.EqualTo(3333.34m));
+		});
+	}
+
 	void SeedReportData() {
 		using var session = sessionFactory.OpenSession();
 		using var transaction = session.BeginTransaction();
@@ -318,6 +375,25 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		AddExpense(june.AddDays(1), team, null, 1000m, payroll: hourlyAccrual, kind: PayrollPaymentKind.InsuranceContributions);
 		AddExpense(june, head, null, 2000m, payroll: divisionAccrual, kind: PayrollPaymentKind.InsuranceContributions);
 
+		var deferredPlan = new PlannedExpense {
+			Date = DeferredStart.AddMonths(-1), Account = account, Project = first, ExpenseArticle = expenseArticle,
+			Cost = 120.01m, Vat = 20m, Purpose = "Лицензия на три месяца",
+			RecognitionStartMonth = DeferredStart.AddDays(15), RecognitionEndMonth = DeferredStart.AddMonths(2)
+		};
+		session.Save(deferredPlan);
+		session.Save(new ActualExpense {
+			Date = deferredPlan.Date, Account = account, Project = first, ExpenseArticle = expenseArticle,
+			Cost = deferredPlan.Cost, Vat = deferredPlan.Vat, Purpose = deferredPlan.Purpose, PlannedExpense = deferredPlan
+		});
+		var deferredPayment = DeferredStart.AddMonths(2).AddDays(10);
+		AddExpense(deferredPayment, team, null, 3000m, recognitionStart: DeferredStart, recognitionEnd: DeferredStart.AddMonths(2));
+		AddExpense(deferredPayment, head, null, 6000m, recognitionStart: DeferredStart, recognitionEnd: DeferredStart.AddMonths(2));
+		AddExpense(deferredPayment, another, internalProject, 900m, recognitionStart: DeferredStart, recognitionEnd: DeferredStart.AddMonths(2));
+		AddTime(DeferredStart, employee, first, 75);
+		AddTime(DeferredStart, employee, second, 25);
+		AddTime(DeferredStart.AddMonths(1), employee, first, 25);
+		AddTime(DeferredStart.AddMonths(1), employee, second, 75);
+
 		var plan = new PlannedIncome {
 			Date = November, Account = account, Division = team, Project = first, IncomeArticle = incomeArticle,
 			Cost = 30_000m, Purpose = "Абонентская плата за ноябрь"
@@ -342,10 +418,12 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		}
 
 		void AddExpense(DateTime date, Division division, Project project, decimal amount, decimal vat = 0m,
-			PayrollAccrual payroll = null, PayrollPaymentKind? kind = null) =>
+			PayrollAccrual payroll = null, PayrollPaymentKind? kind = null,
+			DateTime? recognitionStart = null, DateTime? recognitionEnd = null) =>
 			session.Save(new ActualExpense {
 				Date = date, Project = project, Division = division, Account = account, ExpenseArticle = expenseArticle,
-				Cost = amount, Vat = vat, Purpose = "Расход", PayrollAccrual = payroll, PayrollPaymentKind = kind
+				Cost = amount, Vat = vat, Purpose = "Расход", PayrollAccrual = payroll, PayrollPaymentKind = kind,
+				RecognitionStartMonth = recognitionStart, RecognitionEndMonth = recognitionEnd
 			});
 
 		void AddTime(DateTime date, Employee person, Project project, int hours) =>

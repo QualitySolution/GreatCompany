@@ -72,6 +72,12 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 		});
 		model.Override<ActualExpense>(map => {
 			map.Map(x => x.PayrollPaymentKind).CustomSqlType(EnumColumnType<PayrollPaymentKind>());
+			map.Map(x => x.RecognitionStartMonth).CustomType("Date").CustomSqlType("date");
+			map.Map(x => x.RecognitionEndMonth).CustomType("Date").CustomSqlType("date");
+		});
+		model.Override<PlannedExpense>(map => {
+			map.Map(x => x.RecognitionStartMonth).CustomType("Date").CustomSqlType("date");
+			map.Map(x => x.RecognitionEndMonth).CustomType("Date").CustomSqlType("date");
 		});
 		return model;
 	}

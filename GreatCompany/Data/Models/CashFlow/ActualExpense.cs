@@ -11,7 +11,16 @@ public class ActualExpense : ExpenseOperationBase {
 
 	PlannedExpense? plannedExpense;
 	[Display(Name = "Ссылка на план")]
-	public virtual PlannedExpense? PlannedExpense { get => plannedExpense; set => SetField(ref plannedExpense, value); }
+	public virtual PlannedExpense? PlannedExpense {
+		get => plannedExpense;
+		set {
+			if(SetField(ref plannedExpense, value) && value != null && PayrollAccrual == null
+				&& RecognitionStartMonth == null && RecognitionEndMonth == null) {
+				RecognitionStartMonth = value.RecognitionStartMonth;
+				RecognitionEndMonth = value.RecognitionEndMonth;
+			}
+		}
+	}
 
 	PayrollAccrual? payrollAccrual;
 	[Display(Name = "Начисление зарплаты")]
@@ -49,6 +58,9 @@ public class ActualExpense : ExpenseOperationBase {
 	public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
 		foreach(var error in base.Validate(validationContext))
 			yield return error;
+		if(PayrollAccrual != null && (RecognitionStartMonth != null || RecognitionEndMonth != null))
+			yield return new ValidationResult("Для выплаты зарплаты период учёта определяется начислением. Очистите период учёта.",
+				[nameof(RecognitionStartMonth), nameof(RecognitionEndMonth)]);
 		if(PayrollPaymentKind != null && PayrollAccrual == null)
 			yield return new ValidationResult("Укажите начисление зарплаты для выплаты.", [nameof(PayrollAccrual)]);
 		if(PayrollPaymentKind != null && Cost.GetValueOrDefault() <= 0)

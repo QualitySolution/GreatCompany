@@ -98,7 +98,8 @@ public class ActualExpenseViewModel : ExpenseCardViewModelBase<ActualExpense> {
 		Entity.PayrollAccrual = accrual;
 		Entity.PayrollPaymentKind = kind;
 		Entity.Purpose = $"{kind.GetEnumTitle()} — {accrual.Title}";
-		var account = Entity.IsOfficialPayrollPayment ? division.OfficialPayrollAccount : division.UnofficialPayrollAccount;
+		var account = Entity.IsOfficialPayrollPayment || Entity.IsInsuranceContribution
+			? division.OfficialPayrollAccount : division.UnofficialPayrollAccount;
 		if(account != null)
 			Entity.Account = account;
 		Entity.Cost = amount;

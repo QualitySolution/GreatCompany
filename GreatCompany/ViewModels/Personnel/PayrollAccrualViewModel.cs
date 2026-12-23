@@ -75,12 +75,13 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 	public decimal Gross => Entity.Gross;
 	public decimal Net => Entity.Net;
 	public decimal Supplement => Gross - Entity.OfficialSalary;
-	public decimal Paid => Payments.Sum(expense => expense.Cost ?? 0);
+	public decimal Paid => Payments.Where(expense => !expense.IsInsuranceContribution).Sum(expense => expense.Cost ?? 0);
 	public decimal Remaining => Gross - Paid;
 	public decimal OfficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.OfficialAdvance);
 	public decimal UnofficialAdvanceRemaining => RemainingAdvance(PayrollPaymentKind.UnofficialAdvance);
 	public decimal OfficialSalaryRemaining => Entity.RemainingSalary(Payments).Official;
 	public decimal UnofficialSalaryRemaining => Entity.RemainingSalary(Payments).Unofficial;
+	public decimal InsuranceContributionsRemaining => Entity.RemainingInsuranceContributions(Payments);
 
 	public void LoadWorklogsOnOpen() {
 		if(loadWorklogsOnOpen && RefreshWorklogsAccrualsCommand.CanExecute(null)) {
@@ -172,6 +173,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		OnPropertyChanged(nameof(Remaining));
 		OnPropertyChanged(nameof(OfficialSalaryRemaining));
 		OnPropertyChanged(nameof(UnofficialSalaryRemaining));
+		OnPropertyChanged(nameof(InsuranceContributionsRemaining));
 	}
 
 	public void OpenPayment(int expenseId) =>
@@ -186,6 +188,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 			PayrollPaymentKind.OfficialAdvance or PayrollPaymentKind.UnofficialAdvance => RemainingAdvance(kind),
 			PayrollPaymentKind.OfficialSalary => OfficialSalaryRemaining,
 			PayrollPaymentKind.UnofficialSalary => UnofficialSalaryRemaining,
+			PayrollPaymentKind.InsuranceContributions => InsuranceContributionsRemaining,
 			_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
 		};
 		NavigationManager.OpenViewModel<ActualExpenseViewModel, IEntityUoWBuilder>(
@@ -214,6 +217,7 @@ public class PayrollAccrualViewModel : CardViewModelBase<PayrollAccrual> {
 		OnPropertyChanged(nameof(UnofficialAdvanceRemaining));
 		OnPropertyChanged(nameof(OfficialSalaryRemaining));
 		OnPropertyChanged(nameof(UnofficialSalaryRemaining));
+		OnPropertyChanged(nameof(InsuranceContributionsRemaining));
 	}
 
 	protected override bool Validate() {

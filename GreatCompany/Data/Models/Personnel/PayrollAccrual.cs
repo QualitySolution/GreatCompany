@@ -6,6 +6,8 @@ namespace GreatCompany.Data.Models.Personnel;
 
 [Appellative(Gender = GrammaticalGender.Neuter, Nominative = "начисление зарплаты", NominativePlural = "начисления зарплаты")]
 public class PayrollAccrual : PropertyChangedBase, IDomainObject, IValidatableObject {
+	const decimal InsuranceContributionRate = 0.1502m;
+
 	public virtual int Id { get; set; }
 
 	Employee employee = null!;
@@ -19,7 +21,7 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject, IValidatableOb
 	[Display(Name = "Официальная часть до НДФЛ")]
 	[Range(typeof(decimal), "0", "99999999999999999.99", ParseLimitsInInvariantCulture = true,
 		ErrorMessage = "Укажите допустимую неотрицательную сумму официальной части.")]
-	[PropertyChangedAlso(nameof(IncomeTax), nameof(OfficialNet))]
+	[PropertyChangedAlso(nameof(IncomeTax), nameof(OfficialNet), nameof(InsuranceContributions))]
 	public virtual decimal OfficialSalary { get => officialSalary; set => SetField(ref officialSalary, value); }
 	int normMinutes;
 	[PropertyChangedAlso(nameof(NormHours))]
@@ -35,17 +37,21 @@ public class PayrollAccrual : PropertyChangedBase, IDomainObject, IValidatableOb
 	public virtual decimal Hours => PayrollMinutes / 60m;
 	public virtual decimal? PayForHours => NormMinutes > 0 ? Salary * PayrollMinutes / NormMinutes : null;
 	public virtual decimal Gross => Lines.Sum(line => line.Amount);
+	public virtual decimal InsuranceContributions => Math.Round(OfficialSalary * InsuranceContributionRate, 2, MidpointRounding.AwayFromZero);
 	public virtual decimal IncomeTax => CalculateIncomeTax(OfficialSalary);
 	public virtual decimal OfficialNet => OfficialSalary - IncomeTax;
 	public virtual decimal Net => Gross - IncomeTax;
 	public virtual bool MissingHourlyNorm => NormMinutes <= 0 && Lines.Any(line => line.Kind == PayrollAccrualLineKind.Hourly);
 
 	public virtual (decimal Official, decimal Unofficial) RemainingSalary(IReadOnlyList<ActualExpense> payments) {
-		var remaining = Math.Max(0m, Gross - payments.Sum(expense => expense.Cost ?? 0));
+		var remaining = Math.Max(0m, Gross - payments.Where(expense => !expense.IsInsuranceContribution).Sum(expense => expense.Cost ?? 0));
 		var officialPaid = payments.Where(expense => expense.IsOfficialPayrollPayment).Sum(expense => expense.Cost ?? 0);
 		var officialRemaining = Math.Clamp(OfficialSalary - officialPaid, 0m, remaining);
 		return (officialRemaining, remaining - officialRemaining);
 	}
+
+	public virtual decimal RemainingInsuranceContributions(IReadOnlyList<ActualExpense> payments) =>
+		Math.Max(0m, InsuranceContributions - payments.Where(expense => expense.IsInsuranceContribution).Sum(expense => expense.Cost ?? 0));
 
 	public virtual void AddBaseLine() {
 		var fixedSalary = Employee.PayrollMode == PayrollCalculationMode.FixedSalary;

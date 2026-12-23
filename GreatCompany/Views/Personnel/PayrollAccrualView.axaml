@@ -92,7 +92,7 @@
                     <TextBlock Text="{Binding Net, StringFormat='Всего на руки {0:N2}'}" HorizontalAlignment="Right" FontWeight="SemiBold" />
                 </StackPanel>
 
-                <Grid ColumnDefinitions="Auto,*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6"
+                <Grid ColumnDefinitions="Auto,*,*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6"
                       IsEnabled="{Binding !IsBusy}">
                     <TextBlock Text="Выплаты" FontWeight="SemiBold" Margin="0,0,8,0" />
                     <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="Официальные (до НДФЛ)" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -113,6 +113,11 @@
                             AutomationProperties.Name="Выплатить неофициальную зарплату"
                             Command="{Binding PayCommand}"
                             CommandParameter="{x:Static models:PayrollPaymentKind.UnofficialSalary}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                            Content="{Binding InsuranceContributionsRemaining, StringFormat='Страховые взносы · {0:N2}'}"
+                            AutomationProperties.Name="Выплатить страховые взносы"
+                            Command="{Binding PayCommand}"
+                            CommandParameter="{x:Static models:PayrollPaymentKind.InsuranceContributions}" HorizontalAlignment="Stretch" />
                 </Grid>
                 <TextBlock Text="Выплаты появятся здесь после привязки фактического расхода к начислению."
                            TextWrapping="Wrap" IsVisible="{Binding !Payments.Count}" />
@@ -133,8 +138,8 @@
                                             Binding="{Binding Cost, StringFormat='{}{0:N2}'}" />
                     </DataGrid.Columns>
                 </DataGrid>
-                <TextBlock Text="{Binding Paid, StringFormat='Всего выплат до НДФЛ {0:N2}'}" HorizontalAlignment="Right" />
-                <TextBlock Text="{Binding Remaining, StringFormat='Остаток до НДФЛ {0:N2}'}"
+                <TextBlock Text="{Binding Paid, StringFormat='Выплачено зарплаты до НДФЛ {0:N2}'}" HorizontalAlignment="Right" />
+                <TextBlock Text="{Binding Remaining, StringFormat='Остаток зарплаты до НДФЛ {0:N2}'}"
                            FontWeight="SemiBold" HorizontalAlignment="Right" />
             </StackPanel>
         </ScrollViewer>

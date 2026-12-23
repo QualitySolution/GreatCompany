@@ -106,4 +106,30 @@ public class PayrollAccrualTest {
 			new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.UnofficialAdvance, Cost = 10000m }
 		]), Is.EqualTo((30000m, 20000m)));
 	}
+
+	[Test(Description = "Страховые взносы рассчитываются по тарифу 15,02% от официальной зарплаты до НДФЛ с учётом уже уплаченных взносов.")]
+	public void CalculatesInsuranceContributionRemaining() {
+		var accrual = new PayrollAccrual { OfficialSalary = 10000m };
+		accrual.Lines.Add(new PayrollAccrualLine { Amount = 60000m });
+
+		Assert.That(accrual.InsuranceContributions, Is.EqualTo(1502m));
+		Assert.That(accrual.RemainingInsuranceContributions([
+			new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.InsuranceContributions, Cost = 500m },
+			new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.OfficialAdvance, Cost = 4000m }
+		]), Is.EqualTo(1002m));
+	}
+
+	[Test(Description = "Уплаченные страховые взносы не уменьшают задолженность по зарплате и не выдаются сотруднику на руки.")]
+	public void InsuranceContributionsDoNotSettleSalary() {
+		var accrual = new PayrollAccrual { OfficialSalary = 10000m };
+		accrual.Lines.Add(new PayrollAccrualLine { Amount = 18000m });
+		var contribution = new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.InsuranceContributions, Cost = 1502m };
+
+		Assert.That(accrual.RemainingSalary([
+			new ActualExpense { PayrollPaymentKind = PayrollPaymentKind.OfficialAdvance, Cost = 4000m },
+			new ActualExpense { Cost = 1000m },
+			contribution
+		]), Is.EqualTo((6000m, 7000m)));
+		Assert.That(contribution.PayrollAmountOnHand, Is.Null);
+	}
 }

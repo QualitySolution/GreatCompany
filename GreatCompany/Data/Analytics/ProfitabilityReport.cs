@@ -162,10 +162,17 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 		LoadPayrollCosts(ISession session, ProfitabilityFilter filter, IQueryable<TimesheetEntry> entries) {
 		var from = filter.From;
 		var until = filter.Until;
-		var accruals = session.Query<PayrollAccrual>()
-			.Where(x => (from == null || x.Month >= from) && (until == null || x.Month < until))
+		var accrualsInPeriod = session.Query<PayrollAccrual>()
+			.Where(x => (from == null || x.Month >= from) && (until == null || x.Month < until));
+		var accrualIds = accrualsInPeriod.Select(x => x.Id);
+		var contributions = session.Query<ActualExpense>()
+			.Where(x => x.PayrollPaymentKind == PayrollPaymentKind.InsuranceContributions && accrualIds.Contains(x.PayrollAccrual!.Id))
+			.GroupBy(x => x.PayrollAccrual!.Id)
+			.Select(x => new { AccrualId = x.Key, Amount = x.Sum(expense => expense.Cost ?? 0m) })
+			.ToDictionary(x => x.AccrualId, x => x.Amount);
+		var accruals = accrualsInPeriod
 			.FetchMany(x => x.Lines).ToList().DistinctBy(x => x.Id)
-			.ToDictionary(x => (EmployeeId: x.Employee.Id, x.Month), x => x.Gross);
+			.ToDictionary(x => (EmployeeId: x.Employee.Id, x.Month), x => x.Gross + contributions.GetValueOrDefault(x.Id));
 		// Для ставки используются все часы сотрудника с привязкой к проекту за месяц.
 		var minutes = MonthlyMinutes(entries).ToList().ToDictionary(x => (x.EmployeeId, x.Month), x => x.Minutes);
 		var months = accruals.Keys.Concat(minutes.Keys).Distinct().ToArray();
@@ -179,11 +186,11 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 			.Fetch(x => x.Division).ToDictionary(x => x.Id);
 		foreach(var key in months) {
 			var employee = employees[key.EmployeeId];
-			var hasAccrual = accruals.TryGetValue(key, out var gross);
+			var hasAccrual = accruals.TryGetValue(key, out var payrollCost);
 			if(employee.PayrollCostAllocation == PayrollCostAllocationMode.Division || !minutes.TryGetValue(key, out var totalMinutes)) {
-				divisionCosts.Add(new DivisionPayrollCost(key.Month, employee, hasAccrual ? gross : null));
+				divisionCosts.Add(new DivisionPayrollCost(key.Month, employee, hasAccrual ? payrollCost : null));
 			} else if(hasAccrual) {
-				rates.Add(key, new LaborRate(gross, totalMinutes));
+				rates.Add(key, new LaborRate(payrollCost, totalMinutes));
 			}
 		}
 		return (rates, divisionCosts);
@@ -296,9 +303,9 @@ public record ProfitabilityReport(IReadOnlyList<ProfitabilityIncome> Income,
 
 	record DivisionPayrollCost(DateTime Month, Employee Employee, decimal? Amount);
 
-	readonly record struct LaborRate(decimal Gross, int TotalMinutes) {
-		public decimal HourlyCost => Gross * 60 / TotalMinutes;
-		public decimal Cost(int minutes) => Math.Round(Gross * minutes / TotalMinutes, 2, MidpointRounding.AwayFromZero);
+	readonly record struct LaborRate(decimal TotalCost, int TotalMinutes) {
+		public decimal HourlyCost => TotalCost * 60 / TotalMinutes;
+		public decimal Cost(int minutes) => Math.Round(TotalCost * minutes / TotalMinutes, 2, MidpointRounding.AwayFromZero);
 	}
 
 	static IQueryable<EmployeeMonthMinutes> MonthlyMinutes(IQueryable<TimesheetEntry> entries) =>

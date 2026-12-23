@@ -208,6 +208,29 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		});
 	}
 
+	[Test(Description = "Уплаченные страховые взносы увеличивают стоимость часа и расходы подразделения в месяце начисления без повторного учёта в месяце оплаты.")]
+	public void IncludesPaidInsuranceContributionsInPayrollCost() {
+		using var session = sessionFactory.OpenSession();
+		var may = January.AddMonths(4);
+		var june = may.AddMonths(1);
+		var first = ProfitabilityReport.Build(session, new(firstProjectId, null, may, june, false));
+		var second = ProfitabilityReport.Build(session, new(secondProjectId, null, may, june, false));
+		var company = ProfitabilityReport.Build(session, new(null, null, may, june, false));
+		var paymentMonth = ProfitabilityReport.Build(session, new(null, null, june, june.AddMonths(1), false));
+
+		Assert.Multiple(() => {
+			Assert.That(first.Labor.Single().HourlyCost, Is.EqualTo(115m));
+			Assert.That(first.Labor.Single().Actual, Is.EqualTo(6900m));
+			Assert.That(second.Labor.Single().Actual, Is.EqualTo(4600m));
+			Assert.That(first.AllocatedExpenses.Single().Actual, Is.EqualTo(7200m));
+			Assert.That(second.AllocatedExpenses.Single().Actual, Is.EqualTo(4800m));
+			Assert.That(company.DirectExpenses.Single().Actual, Is.EqualTo(12_000m));
+			Assert.That(company.ExpenseActual, Is.EqualTo(23_500m));
+			Assert.That(first.ExpenseActual + second.ExpenseActual, Is.EqualTo(company.ExpenseActual));
+			Assert.That(paymentMonth.ExpenseActual, Is.Zero);
+		});
+	}
+
 	void SeedReportData() {
 		using var session = sessionFactory.OpenSession();
 		using var transaction = session.BeginTransaction();
@@ -284,6 +307,17 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 		AddTime(april, employee, first, 30);
 		AddTime(april, employee, second, 50);
 
+		var may = January.AddMonths(4);
+		var june = may.AddMonths(1);
+		var hourlyAccrual = AddAccrual(may, employee, 10_000m);
+		var divisionAccrual = AddAccrual(may, divisionSalary, 10_000m);
+		AddTime(may, employee, first, 60);
+		AddTime(may, employee, second, 40);
+		AddExpense(june, team, null, 10_000m, payroll: hourlyAccrual);
+		AddExpense(june, team, null, 500m, payroll: hourlyAccrual, kind: PayrollPaymentKind.InsuranceContributions);
+		AddExpense(june.AddDays(1), team, null, 1000m, payroll: hourlyAccrual, kind: PayrollPaymentKind.InsuranceContributions);
+		AddExpense(june, head, null, 2000m, payroll: divisionAccrual, kind: PayrollPaymentKind.InsuranceContributions);
+
 		var plan = new PlannedIncome {
 			Date = November, Account = account, Division = team, Project = first, IncomeArticle = incomeArticle,
 			Cost = 30_000m, Purpose = "Абонентская плата за ноябрь"
@@ -307,10 +341,11 @@ public class ProfitabilityReportIntegrationTest : MariaDbTestContainerSqlFixture
 			return result;
 		}
 
-		void AddExpense(DateTime date, Division division, Project project, decimal amount, decimal vat = 0m, PayrollAccrual payroll = null) =>
+		void AddExpense(DateTime date, Division division, Project project, decimal amount, decimal vat = 0m,
+			PayrollAccrual payroll = null, PayrollPaymentKind? kind = null) =>
 			session.Save(new ActualExpense {
 				Date = date, Project = project, Division = division, Account = account, ExpenseArticle = expenseArticle,
-				Cost = amount, Vat = vat, Purpose = "Расход", PayrollAccrual = payroll
+				Cost = amount, Vat = vat, Purpose = "Расход", PayrollAccrual = payroll, PayrollPaymentKind = kind
 			});
 
 		void AddTime(DateTime date, Employee person, Project project, int hours) =>

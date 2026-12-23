@@ -29,6 +29,7 @@ public class PayrollAccrualJournalViewModel : EntityJournalViewModelBase<Payroll
 		var gross = QueryOver.Of<PayrollAccrualLine>().Where(line => line.PayrollAccrual.Id == accrual.Id)
 			.Select(Projections.Sum<PayrollAccrualLine>(line => line.Amount));
 		var paid = QueryOver.Of<ActualExpense>().Where(expense => expense.PayrollAccrual!.Id == accrual.Id)
+			.Where(expense => expense.PayrollPaymentKind == null || expense.PayrollPaymentKind != PayrollPaymentKind.InsuranceContributions)
 			.Select(Projections.Sum<ActualExpense>(expense => expense.Cost));
 
 		return uow.Session.QueryOver(() => accrual)

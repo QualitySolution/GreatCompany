@@ -18,6 +18,7 @@ public static class PayslipPdf {
 
 	public static byte[] Generate(PayrollAccrual accrual, IReadOnlyList<PayrollAccrualLine> lines,
 		IReadOnlyList<ActualExpense> payments) {
+		payments = payments.Where(payment => !payment.IsInsuranceContribution).ToArray();
 		var document = new Document();
 		document.Info.Title = "Расчётный листок";
 		var normal = document.Styles[StyleNames.Normal]!;

@@ -42,7 +42,9 @@ public class ActualExpense : ExpenseOperationBase {
 
 	public virtual bool IsOfficialPayrollPayment => PayrollPaymentKind is
 		Personnel.PayrollPaymentKind.OfficialAdvance or Personnel.PayrollPaymentKind.OfficialSalary;
-	public virtual decimal? PayrollAmountOnHand => IsOfficialPayrollPayment ? Cost - WithheldIncomeTax : Cost;
+	public virtual bool IsInsuranceContribution => PayrollPaymentKind == Personnel.PayrollPaymentKind.InsuranceContributions;
+	public virtual decimal? PayrollAmountOnHand => IsInsuranceContribution ? null
+		: IsOfficialPayrollPayment ? Cost - WithheldIncomeTax : Cost;
 
 	public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
 		foreach(var error in base.Validate(validationContext))

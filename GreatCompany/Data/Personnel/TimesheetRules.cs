@@ -35,12 +35,12 @@ public static class TimesheetRules {
 
 	public static string FormatMinutes(int minutes) => $"{minutes / 60}:{minutes % 60:00}";
 
-	public static bool TryParseMinutes(string? input, out int minutes) {
+	public static bool TryParseMinutes(string? input, out int minutes, int maxHours = 24) {
 		minutes = 0;
 		var parts = input?.Trim().Split(':');
 		if(parts is [var value]) {
 			if(!decimal.TryParse(value.Replace(',', '.'), NumberStyles.AllowDecimalPoint,
-				CultureInfo.InvariantCulture, out var decimalHours) || decimalHours > 24)
+				CultureInfo.InvariantCulture, out var decimalHours) || decimalHours > maxHours)
 				return false;
 
 			minutes = (int)Math.Round(decimalHours * 60, MidpointRounding.AwayFromZero);
@@ -50,7 +50,7 @@ public static class TimesheetRules {
 		if(parts is not { Length: 2 } || parts[1].Length != 2
 			|| !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var hours)
 			|| !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var remainder)
-			|| remainder >= 60 || hours > 24 || (hours == 24 && remainder != 0))
+			|| remainder >= 60 || hours > maxHours || (hours == maxHours && remainder != 0))
 			return false;
 
 		minutes = hours * 60 + remainder;

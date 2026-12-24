@@ -142,6 +142,7 @@ public partial class MainWindow : FAAppWindow {
 		RegMenuItem<EmployeeJournalViewModel>(employeesMenuItem);
 		RegMenuItem<PayrollAccrualJournalViewModel>(payrollAccrualsMenuItem);
 		RegMenuItem<TimesheetViewModel>(timesheetMenuItem);
+		RegMenuItem<LaborPlanningViewModel>(laborPlanningMenuItem);
 		RegMenuItem<WorklogsProjectJournalViewModel>(worklogsProjectsMenuItem);
 		RegMenuItem<AccountJournalViewModel>(accountsMenuItem);
 		RegMenuItem<IncomeArticleJournalViewModel>(incomeArticlesMenuItem);

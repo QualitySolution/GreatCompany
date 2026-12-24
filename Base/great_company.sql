@@ -137,6 +137,39 @@ CREATE TABLE `payroll_accrual_lines` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
+-- Table structure for table `labor_plans`
+--
+
+DROP TABLE IF EXISTS `labor_plan_lines`;
+DROP TABLE IF EXISTS `labor_plans`;
+CREATE TABLE `labor_plans` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `employee_id` int(10) unsigned NOT NULL,
+  `month` date NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_labor_plans_employee_month` (`employee_id`,`month`),
+  CONSTRAINT `fk_labor_plans_employee` FOREIGN KEY (`employee_id`) REFERENCES `employees` (`id`),
+  CONSTRAINT `ck_labor_plans_month` CHECK (dayofmonth(`month`) = 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Table structure for table `labor_plan_lines`
+--
+
+CREATE TABLE `labor_plan_lines` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `labor_plan_id` int(10) unsigned NOT NULL,
+  `project_id` int(10) unsigned NOT NULL,
+  `minutes` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_labor_plan_lines_plan_project` (`labor_plan_id`,`project_id`),
+  KEY `idx_labor_plan_lines_project` (`project_id`),
+  CONSTRAINT `fk_labor_plan_lines_plan` FOREIGN KEY (`labor_plan_id`) REFERENCES `labor_plans` (`id`),
+  CONSTRAINT `fk_labor_plan_lines_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`),
+  CONSTRAINT `ck_labor_plan_lines_minutes` CHECK (`minutes` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
 -- Table structure for table `timesheet_entries`
 --
 

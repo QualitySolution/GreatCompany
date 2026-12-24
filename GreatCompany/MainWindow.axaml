@@ -141,6 +141,11 @@
                                 <fi:FluentIconSource Icon="Calendar" />
                             </fa:FANavigationViewItem.IconSource>
                         </fa:FANavigationViewItem>
+                        <fa:FANavigationViewItem x:Name="laborPlanningMenuItem" Content="Планирование трудозатрат">
+                            <fa:FANavigationViewItem.IconSource>
+                                <fi:FluentIconSource Icon="Calendar" />
+                            </fa:FANavigationViewItem.IconSource>
+                        </fa:FANavigationViewItem>
                         <fa:FANavigationViewItem x:Name="worklogsProjectsMenuItem" Content="Привязки проектов Worklogs">
                             <fa:FANavigationViewItem.IconSource>
                                 <fi:FluentIconSource Icon="Box" />

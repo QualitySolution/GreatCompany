@@ -53,6 +53,16 @@ public class EntityAutoMapping : IDatabaseConfigurationExposer {
 			map.Map(x => x.EndDate).CustomType("Date").CustomSqlType("date").Not.Nullable();
 			map.Map(x => x.Kind).CustomSqlType(EnumColumnType<TimesheetEventKind>()).Not.Nullable();
 		});
+		model.Override<LaborPlan>(map => {
+			map.References(x => x.Employee).Not.Nullable().UniqueKey("uq_labor_plans_employee_month");
+			map.Map(x => x.Month).CustomType("Date").CustomSqlType("date").Not.Nullable()
+				.UniqueKey("uq_labor_plans_employee_month");
+		});
+		model.Override<LaborPlanLine>(map => {
+			map.References(x => x.LaborPlan).Not.Nullable().UniqueKey("uq_labor_plan_lines_plan_project");
+			map.References(x => x.Project).Not.Nullable().UniqueKey("uq_labor_plan_lines_plan_project");
+			map.Map(x => x.Minutes).Not.Nullable();
+		});
 		model.Override<TimesheetCalendarDay>(map => {
 			map.Map(x => x.Date).CustomType("Date").CustomSqlType("date").Not.Nullable().Unique();
 			map.Map(x => x.DayType).CustomSqlType(EnumColumnType<CalendarDayType>()).Not.Nullable();

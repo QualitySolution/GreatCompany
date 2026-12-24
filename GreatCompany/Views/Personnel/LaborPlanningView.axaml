@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:GreatCompany.ViewModels.Personnel"
+             xmlns:analytics="clr-namespace:GreatCompany.ViewModels.Analytics"
+             x:Class="GreatCompany.Views.Personnel.LaborPlanningView"
+             x:DataType="vm:LaborPlanningViewModel"
+             Background="{DynamicResource QsBrushCanvas}">
+    <DockPanel Margin="8">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8" ItemSpacing="8" LineSpacing="8">
+            <ComboBox ItemsSource="{x:Static vm:LaborPlanningViewModel.Months}" SelectedIndex="{Binding MonthIndex}" MinWidth="145" />
+            <NumericUpDown Value="{Binding Year}" Minimum="1000" Maximum="9998" ParsingNumberStyle="None"
+                           FormatString="0" MinWidth="130" />
+            <ComboBox ItemsSource="{Binding Divisions}" SelectedItem="{Binding Division}" MinWidth="180">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="analytics:DivisionOption">
+                        <TextBlock Text="{Binding Title}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Button Content="Заполнить по факту за 3 месяца" Command="{Binding FillCommand}" />
+            <Button Content="Обновить" Command="{Binding RefreshCommand}" />
+        </WrapPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Spacing="4">
+            <TextBlock Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                       IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="3*,2*" ColumnSpacing="8">
+            <Border Classes="card">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Сотрудники" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <DataGrid ItemsSource="{Binding Employees}" SelectedItem="{Binding SelectedEmployee, Mode=TwoWay}"
+                              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                              GridLinesVisibility="Horizontal">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Сотрудник" Width="*" Binding="{CompiledBinding Name, DataType=vm:LaborPlanningEmployee}" />
+                            <DataGridTextColumn Header="Подразделение" Width="*" Binding="{CompiledBinding Division, DataType=vm:LaborPlanningEmployee}" />
+                            <DataGridTextColumn Header="Норма" Width="85" Binding="{CompiledBinding Norm, DataType=vm:LaborPlanningEmployee}" />
+                            <DataGridTextColumn Header="План" Width="85" Binding="{CompiledBinding Hours, DataType=vm:LaborPlanningEmployee}" />
+                            <DataGridTextColumn Header="Осталось" Width="85" Binding="{CompiledBinding Remaining, DataType=vm:LaborPlanningEmployee}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="1" Classes="card">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedEmployee.Name, TargetNullValue='Проекты сотрудника'}"
+                               FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0" IsEnabled="{Binding HasSelection}">
+                        <TextBlock Text="Проект" />
+                        <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LaborPlanningProject">
+                                    <TextBlock Text="{Binding Title}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="Плановые часы за месяц" />
+                        <WrapPanel ItemSpacing="8" LineSpacing="8">
+                            <TextBox Text="{Binding Hours}" Width="110" PlaceholderText="80:30" />
+                            <Button Content="Записать часы" Command="{Binding SaveHoursCommand}" />
+                            <Button Content="Удалить строку" Command="{Binding DeleteHoursCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine, Mode=TwoWay}"
+                              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                              GridLinesVisibility="Horizontal">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Проект" Width="*" Binding="{CompiledBinding Project, DataType=vm:LaborPlanningLine}" />
+                            <DataGridTextColumn Header="План, ч" Width="100" Binding="{CompiledBinding Hours, DataType=vm:LaborPlanningLine}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -52,6 +52,10 @@ public class FillPlansViewModel : WindowDialogViewModelBase {
 		PlanFillResult result;
 		using(var uow = uowFactory.Create(Title))
 			result = PlansFromTemplates.Fill(uow, kind, month);
+		if(result.Error != null) {
+			interactive.ShowMessage(ImportanceLevel.Warning, result.Error, "Планы не созданы");
+			return;
+		}
 
 		var message = $"{Months[MonthIndex]} {Year}: создано планов {result.Created}.";
 		if(result.Existing > 0)

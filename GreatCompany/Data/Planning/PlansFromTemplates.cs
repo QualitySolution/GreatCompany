@@ -1,6 +1,5 @@
 using GreatCompany.Data.Models;
 using GreatCompany.Data.Taxes;
-using QS.DomainModel.Entity;
 using QS.DomainModel.UoW;
 
 namespace GreatCompany.Data.Planning;
@@ -9,7 +8,7 @@ public enum PlanKind { Income, Expense }
 
 /// <param name="Created">сколько планов создано</param>
 /// <param name="Existing">по скольким шаблонам план на этот месяц уже был</param>
-public record PlanFillResult(int Created, int Existing);
+public record PlanFillResult(int Created, int Existing, string? Error = null);
 
 /// <summary>
 /// Заполняет план на месяц по включённым шаблонам.
@@ -41,10 +40,13 @@ public static class PlansFromTemplates {
 	}
 
 	static PlanFillResult Fill<TTemplate>(IUnitOfWork uow, IQueryable<TTemplate> templates, IQueryable<int> filledIds,
-		Func<TTemplate, object> createPlan) where TTemplate : IDomainObject {
+		Func<TTemplate, object> createPlan) where TTemplate : ProjectDocumentBase {
 		var filled = filledIds.ToHashSet();
 		var all = templates.ToList();
 		var missing = all.Where(t => !filled.Contains(t.Id)).ToList();
+		foreach(var template in missing)
+			if(template.DivisionError is { } error)
+				return new(0, all.Count - missing.Count, $"Исправьте шаблон №{template.Id} «{template.Purpose}». {error}");
 
 		missing.ForEach(t => uow.Save(createPlan(t)));
 		uow.Commit();

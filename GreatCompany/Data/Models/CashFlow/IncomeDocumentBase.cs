@@ -1,21 +1,10 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using GreatCompany.Data.Taxes;
-using QS.DomainModel.Entity;
 using QS.Validation;
 
 namespace GreatCompany.Data.Models;
 
-public abstract class IncomeDocumentBase : PropertyChangedBase, IDomainObject, IVatDocument, IValidatableObject {
-	public virtual int Id { get; set; }
-
-	string purpose = "";
-	[Display(Name = "Назначение")]
-	[RequiredField]
-	[PropertyChangedAlso(nameof(Title))]
-	public virtual string Purpose { get => purpose; set => SetField(ref purpose, value); }
-
-	public virtual string Title => Purpose;
-
+public abstract class IncomeDocumentBase : ProjectDocumentBase, IVatDocument {
 	decimal? cost = 0;
 	[Display(Name = "Сумма")]
 	[RequiredField]
@@ -31,22 +20,6 @@ public abstract class IncomeDocumentBase : PropertyChangedBase, IDomainObject, I
 	[RequiredField]
 	public virtual Account Account { get => account; set => SetField(ref account, value); }
 
-	Division division = null!;
-	[Display(Name = "Подразделение")]
-	[RequiredField]
-	public virtual Division Division { get => division; set => SetField(ref division, value); }
-
-	Project? project;
-	[Display(Name = "Проект")]
-	public virtual Project? Project {
-		get => project;
-		// при выборе проекта подставляем его подразделение, поменять его после можно
-		set {
-			if(SetField(ref project, value) && value != null)
-				Division = value.Division;
-		}
-	}
-
 	IncomeArticle incomeArticle = null!;
 	[Display(Name = "Статья дохода")]
 	[RequiredField]
@@ -54,7 +27,9 @@ public abstract class IncomeDocumentBase : PropertyChangedBase, IDomainObject, I
 
 	public virtual DateTime? TaxDate => null;
 
-	public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
+	public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
+		foreach(var result in base.Validate(validationContext))
+			yield return result;
 		// без счёта режима не знаем, на это ругается RequiredField
 		if(Account == null)
 			yield break;
